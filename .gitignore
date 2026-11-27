@@ -1,0 +1,7 @@
+# classmate's LoTA-QAF training: not part of this repo
+lota-qaf/
+# research plan and slides: kept local only
+project_plan/
+.DS_Store
+*.mov
+*.mp4

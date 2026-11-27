@@ -1,0 +1,18 @@
+{
+  "steps": 887,
+  "train_time_s": 891.8747847080231,
+  "n_trainable": 22020096,
+  "lr": 0.01,
+  "best_step": 887,
+  "best_val_ce": 0.3594171284428074,
+  "last_val_ce": 0.3594171284428074,
+  "val_ce_0": 2.4667650688688445,
+  "peak_mem_gb": 7.781466007232666,
+  "meta_params": 22020096,
+  "lora_params": 0,
+  "code_flips": 0,
+  "patch_bytes": 44040192,
+  "linear_weights": 1409286144,
+  "native": true,
+  "wall_s": 1340.7721984386444
+}

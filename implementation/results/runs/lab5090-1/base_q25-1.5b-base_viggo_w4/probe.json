@@ -1,0 +1,21 @@
+{
+  "n": 512,
+  "lp_target": -11.149444528855383,
+  "lp_argmax": -2.8968028642702848,
+  "hit_target": 0.0,
+  "gap": 8.252641664585099,
+  "ce": 2.3974652067984943,
+  "first_tokens": {
+    "Given": 405,
+    "isz": 60,
+    "criptive": 19,
+    "I": 15,
+    "isateur": 4,
+    "etzt": 3,
+    "handleRequest": 2,
+    "irez": 2,
+    "You": 1,
+    "Hey": 1
+  },
+  "val_ce": 2.4609812873372263
+}

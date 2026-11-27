@@ -1,0 +1,20 @@
+{
+  "n": 512,
+  "lp_target": -12.744316214695573,
+  "lp_argmax": -2.976448164321482,
+  "hit_target": 0.0,
+  "gap": 9.76786805037409,
+  "ce": 2.3303698366787766,
+  "first_tokens": {
+    "###": 486,
+    " difficult\u00e9": 11,
+    "\u80cc\u540e": 4,
+    ".setHorizontal": 3,
+    "Assistant": 3,
+    ".setAction": 2,
+    "One": 1,
+    ".AutoScaleMode": 1,
+    ".makeText": 1
+  },
+  "val_ce": 2.392606950571176
+}

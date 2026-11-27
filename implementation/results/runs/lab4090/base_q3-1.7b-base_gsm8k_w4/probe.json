@@ -1,0 +1,21 @@
+{
+  "n": 374,
+  "lp_target": -8.224846912577828,
+  "lp_argmax": -2.6489779318877082,
+  "hit_target": 0.0,
+  "gap": 5.57586898069012,
+  "ce": 0.9184411589955473,
+  "first_tokens": {
+    "Assistant": 288,
+    " difficult\u00e9": 39,
+    "To": 9,
+    ".digest": 7,
+    ">equals": 6,
+    ">Password": 5,
+    ".createSequentialGroup": 3,
+    "umably": 3,
+    " cl": 2,
+    " Ge": 2
+  },
+  "val_ce": 0.9122004089405067
+}
