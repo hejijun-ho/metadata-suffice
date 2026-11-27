@@ -6,7 +6,11 @@ Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
 ## 2026-11-28
 
-- **Status:** Qwen2.5 2-bit μ 3-seed reruns at the tuned lr are running.
+- **E0b final.** The Qwen2.5 2-bit μ 3-seed reruns finished.
+  - Final 2-bit gaps (μ − LoRA, tuned lr): Qwen3 −3.3 / −12.8 on ViGGO g64 / g128 and −5.0 / −10.1 on GSM8K g64 / g128.
+    Qwen2.5 −13.4 / −21.5 on ViGGO and −5.3 / −6.7 on GSM8K.
+  - μ-only fails at 2 bits (3/4 bits stay within about 2 pts), and the failure is worse at g128. Details are in `results/E0_E1_report.md` §E0b.
+- The Qwen2.5 reruns ran on these hosts:
   - lab2 runs g64 at lr 3e-2 (`queues/lab2/e0b2R_lab2.jsonl`).
   - lab4090 runs g128 at lr 1e-1 (`queues/lab4090/e0b2R_lab4090.jsonl`).
 - **Why they moved:**

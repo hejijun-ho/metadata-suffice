@@ -1,4 +1,4 @@
-# E0 / E1 results (2026-11-26)
+# E0 / E1 / E0b results (E0/E1 2026-11-26, E0b 2026-11-28)
 
 Models: Qwen3-1.7B, Qwen2.5-1.5B (instruct and base). GPTQ asym, group 64. 1 epoch, bs 8, 3 seeds, best-val checkpoint
 (the last checkpoint differs by <1 pt except 4-bit mugrid). Full test sets: ViGGO 1083, GSM8K 1319.
@@ -59,7 +59,7 @@ Strict acc is therefore 0 for base models, while their content is correct. For i
 7. Untrained baselines: strict acc is 0 everywhere. GSM8K loose acc (last number) for Qwen3 instruct is 15.0 / 67.9 / 75.7 / 74.1
    at w3/4/8/16. 3-bit is where quantization damage is largest.
 
-## E0b — 2-bit and group 128, instruct (acc %, best ckpt) — *interim: Qwen2.5 tuned-lr reruns still running*
+## E0b — 2-bit and group 128, instruct (acc %, best ckpt)
 
 ### At the default lr (μ 1e-2, LoRA 2e-4), mean over 3 seeds: LoRA / μ / gap
 
@@ -83,22 +83,50 @@ The LR check (ViGGO 2-bit g64, seed 0) showed that μ improves steeply with lr, 
 At 3e-1, μ diverges or degrades in every cell, so the optimum is interior. In grid units, 2-bit steps are 5× larger than
 ref4 steps, so the larger optimal lr at 2-bit fits the same story as the mugrid anomaly: the effective step size depends on the bit width.
 
-### Qwen3 at the tuned lr (μ lr 1e-1, 3 seeds)
+### At the tuned lr (3 seeds each, best ckpt)
 
-| setting | LoRA | μ (lr 1e-2) | **μ (lr 1e-1)** | **gap** |
-|---|---|---|---|---|
-| ViGGO 2-bit g64 | 88.4 | 67.2 | 85.1 ± 1.3 | **−3.3** |
-| ViGGO 2-bit g128 | 85.7 | 42.9 | 72.9 ± 1.8 | **−12.8** |
-| GSM8K 2-bit g64 | 25.8 | 9.7 | 20.8 ± 0.8 | **−5.0** |
-| GSM8K 2-bit g128 | 20.7 | 2.7 | 10.6 ± 0.6 | **−10.1** |
+μ lr is 1e-1 for Qwen3. For Qwen2.5 it is 3e-2 at g64 and 1e-1 at g128. LoRA stays at 2e-4.
 
-8. **The 2-bit boundary is real but was overestimated by about 3×.** Tuning the lr closes most of the gap at g64, which
-   ends at 3–5 pts. At g128 the gap stays at 10–13 pts. 3- and 4-bit g128 stay within about 2 pts (−3.6 worst, at the default lr).
-   So μ-only stops sufficing at 2 bits, and the failure grows with the group size. That gives RQ1 its first boundary.
-9. The extra μ errors at 2 bits are mostly `wrong_attr` (24–53% of the outputs at the default lr, vs 8–11% for LoRA).
-   The output format is learned; the content is not.
-10. Untrained val CE separates the regimes cleanly: about 5 at 3/4/8/16 bits vs 13–14 at 2 bits on ViGGO, and 2.5 vs
-    7.7–9.0 on GSM8K. That makes it a candidate pre-training probe for RQ1.
+| model | setting | LoRA | μ (lr 1e-2) | **μ (tuned)** | **gap** |
+|---|---|---|---|---|---|
+| Qwen3-1.7B | ViGGO 2-bit g64 | 88.4 ± 1.1 | 67.2 | 85.1 ± 1.3 | **−3.3** |
+| | ViGGO 2-bit g128 | 85.7 ± 1.3 | 42.9 | 72.9 ± 1.8 | **−12.8** |
+| | GSM8K 2-bit g64 | 25.8 ± 1.3 | 9.7 | 20.7 ± 0.8 | **−5.0** |
+| | GSM8K 2-bit g128 | 20.7 ± 0.6 | 2.7 | 10.6 ± 0.5 | **−10.1** |
+| Qwen2.5-1.5B | ViGGO 2-bit g64 | 88.9 ± 0.5 | 50.7 | 75.5 ± 5.8 | **−13.4** |
+| | ViGGO 2-bit g128 | 84.8 ± 2.0 | 29.2 | 63.3 ± 3.1 | **−21.5** |
+| | GSM8K 2-bit g64 | 19.9 ± 1.0 | 9.2 | 14.7 ± 0.3 | **−5.3** |
+| | GSM8K 2-bit g128 | 15.7 ± 0.7 | 4.5 | 9.0 ± 0.4 | **−6.7** |
+
+**Where the Qwen2.5 μ runs were trained:**
+- The tuned-lr runs were trained on a re-quantized copy of the same GPTQ config (g64 on lab2, g128 on lab4090), because lab5090-1 went offline.
+- A LoRA control on the lab2 quant scored 90.6, against 88.4–89.3 on the original quant (ViGGO g64, seed 0), so the quants are interchangeable within seed noise.
+
+**Qwen2.5 ViGGO g64 has a large seed spread:** the three seeds scored 78.9, 78.9 and 68.8. Two seeds landing on the same score is a coincidence: their losses and outputs differ.
+
+**Error categories at the tuned lr** (share of test items; the rest are correct):
+
+| | μ | LoRA |
+|---|---|---|
+| ViGGO `wrong_attr` | 11–27 % | 8–11 % |
+| ViGGO `wrong_fn` | 4–9 % | 2–4 % |
+| GSM8K `wrong_answer` | 72–90 % | 69–84 % |
+| GSM8K `format_error` | ≤ 10 % | ≤ 7 % |
+
+8. **μ-only stops sufficing at 2 bits. The default lr overestimated the gap by 2–6×.**
+   - After lr tuning, the gap is −3 to −13 at g64 and −7 to −22 at g128. Every cell is beyond the 2-pt threshold and beyond the seed std.
+   - 3- and 4-bit g128 stay at −0.5 to −3.6.
+   - So the boundary sits between 3 and 2 bits, and a larger group (128 vs 64) makes the failure worse in all four (model, task) pairs.
+   - This is the first boundary RQ1 has to predict.
+9. **The boundary depends on the model.** Qwen2.5 breaks harder than Qwen3 on ViGGO: −13 / −22 vs −3 / −13. GSM8K is similar for both, at −5 to −10.
+10. **The failure is in content, not in format.**
+    - The extra μ errors are `wrong_attr` and `wrong_fn` on ViGGO and `wrong_answer` on GSM8K.
+    - `format_error` and `prior_revert` stay as rare as for LoRA.
+    - The metadata plane can learn the output format. It cannot repair the 2-bit content damage, which LoRA's dense low-rank update can.
+11. **Untrained val CE separates the regimes cleanly.** It is about 5 at 3/4/8/16 bits vs 13–14 at 2 bits on ViGGO, and 2.5 vs 7.7–9.0 on GSM8K.
+    That makes it a candidate pre-training probe for RQ1. It also ranks g128 worse than g64 and Qwen2.5 worse than Qwen3 on ViGGO.
+12. **Method note.** μ's optimal lr grows as the bit width drops: 1e-2 at 3/4 bits, 3e-2 to 1e-1 at 2 bits.
+    Any μ-vs-LoRA comparison at a new bit width needs its own lr check. LoRA's lr transferred fine.
 
 ## Scoring fixes applied before these numbers (`msuff/data.py: extract_first`)
 
