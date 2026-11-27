@@ -14,6 +14,7 @@ Job definitions are kept per host in `queues/<host>/*.jsonl`.
   - lab5090-0 is busy with another user's vLLM job, which holds about 32 GB.
 - **Quant consistency check:** I re-quantized on lab2 (GPTQ is seeded) and ran a LoRA control (ViGGO 2-bit g64, seed 0). It scored 90.6, against 88.4–89.3 on the original lab5090-1 quant. That is within seed noise, so the LoRA references stay valid.
 - The repository went public: <https://github.com/hejijun-ho/metadata-suffice>.
+- Raw generations and training logs were published as Release [`runs-2026-11-28`](https://github.com/hejijun-ho/metadata-suffice/releases/tag/runs-2026-11-28), one tarball per host.
 
 ## 2026-11-27
 
