@@ -2,8 +2,8 @@
   "task": "viggo",
   "n": 1083,
   "acc": 0.0,
-  "acc_extract": 0.7977839335180056,
-  "no_stop": 0.8337950138504155,
+  "acc_extract": 0.9575253924284395,
+  "no_stop": 1.0,
   "cats": {
     "format_error": 1.0
   },

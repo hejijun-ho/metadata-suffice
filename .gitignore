@@ -1,7 +1,8 @@
 # classmate's LoTA-QAF training: not part of this repo
 lota-qaf/
-# research plan and slides: kept local only
-project_plan/
+# project_plan/: only the research plan PDF is tracked (slides, scripts, video stay local)
+project_plan/*
+!project_plan/研究計畫_When-Does-Metadata-Suffice.pdf
 .DS_Store
 *.mov
 *.mp4

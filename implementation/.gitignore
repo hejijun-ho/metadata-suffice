@@ -6,3 +6,4 @@ __pycache__/
 *.pt
 # raw pulled run dirs (include ~1 GB of generations); the tracked copy is results/runs/ (scripts/export_runs.py)
 results/runs_*/
+results/logs_*/

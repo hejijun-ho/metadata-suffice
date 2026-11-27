@@ -24,6 +24,7 @@ case "$cmd" in
   pull)
     mkdir -p "results/runs_$host"
     rsync -az --exclude '*.safetensors' "$host:msuff/runs/" "results/runs_$host/"
+    python3 scripts/rescore.py "results/runs_$host"   # host copies predate the extract_first fix
     python3 scripts/export_runs.py ;;                  # refresh the git-tracked copy results/runs/<host>/
   *) sed -n 2,9p "$0"; exit 1 ;;
 esac
