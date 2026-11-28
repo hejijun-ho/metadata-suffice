@@ -4,6 +4,23 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-29: first E2 probe analysis
+
+- lab4090's E2 workers were paused for about 2.5 h so the GPU could be used for another course's homework, then restarted. No job was lost.
+- **Probe OOM on lab2 (12 GB):** the 8 Qwen2.5 GSM8K probes ran out of memory on the full-vocab fp32 logits of the long GSM8K responses.
+  - Fix: `probe.py` now applies the LM head in chunks of 512 response tokens. The numbers are the same, only the memory use changes.
+  - The 8 probes were requeued.
+- **First analysis** (`scripts/analyze_e2.py` → `results/E2_analysis.md`, `results/e2_cells.csv`). It covers the 21 dev cells that already have a gap and a probe; the Qwen2.5 GSM8K probes and the new g32/g256 cells are still running.
+  - Within each model, every weight-damage probe ranks the gaps well:
+    - Qwen3: Spearman ρ ≈ −0.75 to −0.81 for dmg, meta_dmg and lora_dmg.
+    - GSM8K across both models: −0.82.
+    - Qwen2.5 ViGGO: −0.36. Its 3/4/8-bit gaps are all within 1.5 pts (seed noise), so only the two 2-bit cells carry signal there.
+  - The relationship has a threshold, not a slope. The gap stays within about 2 pts up to dmg ≈ 0.1 (3-bit), then opens up at 2 bits (dmg 0.25–0.41).
+  - **Absolute levels do not transfer across models.** Qwen2.5 ViGGO 2/64 has lower damage than Qwen3 ViGGO 2/64 (dmg 0.25 vs 0.37) but a far larger gap (−13.4 vs −3.3). Fitting on one model and testing on the other keeps the ranking (ρ +0.36 / +0.75) but has an MAE of about 5 pts.
+  - Task-level ΔCE is a weak predictor (ρ −0.38): at 3/4 bits it is noisy and sometimes negative. The prior probe has no consistent sign.
+  - The separate probes are not yet distinguishable from one another (dmg, meta_dmg, lora_dmg and meta−lora are nearly collinear across these cells). The new g32/g256 configs and the held-out models are what can separate them.
+- `layers.json` (per-linear damage map, ~64 KB) is now exported with each probe record, as E3 input.
+
 ## 2026-11-28 (later): pivot and E2 launched
 
 **Pivot**, following the plan's decision tree under "E1: no → the failure has another cause → retitle to that factor, keep the pipeline".

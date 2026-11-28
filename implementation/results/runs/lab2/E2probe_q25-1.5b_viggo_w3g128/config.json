@@ -1,0 +1,11 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q25-1.5b_viggo_w3g128",
+  "model": "q25-1.5b",
+  "task": "viggo",
+  "bits": 3,
+  "gs": 128,
+  "n": 256,
+  "bs": 4,
+  "rank": 64,
+  "host": "yuchien-B660M-GAMING-X-AX-DDR4"
+}

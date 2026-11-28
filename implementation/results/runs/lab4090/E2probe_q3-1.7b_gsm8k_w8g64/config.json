@@ -1,0 +1,11 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q3-1.7b_gsm8k_w8g64",
+  "model": "q3-1.7b",
+  "task": "gsm8k",
+  "bits": 8,
+  "gs": 64,
+  "n": 256,
+  "bs": 8,
+  "rank": 64,
+  "host": "aiworker4090"
+}

@@ -13,7 +13,7 @@ import shutil
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(HERE, "results")
-KEEP = re.compile(r"^(config\.json|summary\.json|eval_\w+\.json|metrics\.jsonl|probe\.json|_?lr_choice\.json|NOTE|DONE|FAILED)$")
+KEEP = re.compile(r"^(config\.json|summary\.json|eval_\w+\.json|metrics\.jsonl|probe\.json|layers\.json|_?lr_choice\.json|NOTE|DONE|FAILED)$")
 HOME = re.compile(r"/home/[^/\"\s]+/msuff")
 
 n = 0

@@ -1,0 +1,11 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q3-1.7b_viggo_w4g64",
+  "model": "q3-1.7b",
+  "task": "viggo",
+  "bits": 4,
+  "gs": 64,
+  "n": 256,
+  "bs": 8,
+  "rank": 64,
+  "host": "aiworker4090"
+}

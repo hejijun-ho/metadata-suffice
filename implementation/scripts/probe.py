@@ -41,6 +41,7 @@ ap.add_argument("--gs", type=int, default=64)
 ap.add_argument("--n", type=int, default=256, help="val examples (seed 0 subsample = the training val set)")
 ap.add_argument("--bs", type=int, default=8)
 ap.add_argument("--rank", type=int, default=64)
+ap.add_argument("--chunk", type=int, default=512, help="response tokens per lm_head chunk (memory only, same result)")
 A = ap.parse_args()
 
 import torch  # noqa: E402
@@ -87,14 +88,21 @@ def main():
     for b in batches:
         b = {k: v.cuda() for k, v in b.items()}
         cur["mask"] = b["attention_mask"]
-        lf, tgt, _ = E.response_logits(fp, b)
-        lq, _, _ = E.response_logits(qm, b)
-        lpf, lpq = F.log_softmax(lf, -1), F.log_softmax(lq, -1)
-        ce_fp += float(F.nll_loss(lpf, tgt, reduction="sum"))
-        ce_q += float(F.nll_loss(lpq, tgt, reduction="sum"))
-        kl += float((lpf.exp() * (lpf - lpq)).sum())
+        lab = b["labels"][:, 1:]
+        msk = lab != -100
+        tgt = lab[msk]
+        hf = fp.model(input_ids=b["input_ids"], attention_mask=b["attention_mask"], use_cache=False).last_hidden_state[:, :-1][msk]
+        hq = qm.model(input_ids=b["input_ids"], attention_mask=b["attention_mask"], use_cache=False).last_hidden_state[:, :-1][msk]
+        for i in range(0, tgt.numel(), A.chunk):   # [N, 152k] fp32 logits do not fit on a 12 GB card for GSM8K
+            lpf = F.log_softmax(fp.lm_head(hf[i:i + A.chunk]).float(), -1)
+            lpq = F.log_softmax(qm.lm_head(hq[i:i + A.chunk]).float(), -1)
+            t = tgt[i:i + A.chunk]
+            ce_fp += float(F.nll_loss(lpf, t, reduction="sum"))
+            ce_q += float(F.nll_loss(lpq, t, reduction="sum"))
+            kl += float((lpf.exp() * (lpf - lpq)).sum())
+            del lpf, lpq
         ntok += int(tgt.numel())
-        del lf, lq, lpf, lpq
+        del hf, hq
     for hk in hooks:
         hk.remove()
     task = dict(ce_q=ce_q / ntok, ce_fp=ce_fp / ntok, dce=(ce_q - ce_fp) / ntok, kl=kl / ntok, ntok=ntok)
