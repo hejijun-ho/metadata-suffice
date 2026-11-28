@@ -7,6 +7,9 @@ Job definitions are kept per host in `queues/<host>/*.jsonl`.
 ## 2026-11-29: first E2 probe analysis
 
 - lab4090's E2 workers were paused for about 2.5 h so the GPU could be used for another course's homework, then restarted. No job was lost.
+- lab4090 was then given up again, for about 11 h of homework runs.
+  - Its 20 Qwen3-1.7B probes were all done. The remaining 48 training jobs (none finished yet) plus the quant and prep jobs moved to lab5090-1 as `queues/lab5090-1/e2_q3m.jsonl`, with 1 worker.
+  - lab5090-1 had rebooted again (third time). Its `e2h_q3-4b` queue was unlocked and restarted with 2 workers, gated at 10 GB of free GPU memory.
 - **Probe OOM on lab2 (12 GB):** the 8 Qwen2.5 GSM8K probes ran out of memory on the full-vocab fp32 logits of the long GSM8K responses.
   - Fix: `probe.py` now applies the LM head in chunks of 512 response tokens. The numbers are the same, only the memory use changes.
   - The 8 probes were requeued.
