@@ -139,6 +139,8 @@ class QLinear(nn.Module):
     def forward(self, x):
         if self.training and (self.mu is not None or self.gamma is not None):
             y = _QLinearFn.apply(x, self, self.gamma, self.mu)
+        elif self.dense and self.mu is None and self.gamma is None and x.dtype == self.w0.dtype:
+            y = F.linear(x, self.w0, self.bias)              # dense frozen weight: no second copy
         else:  # frozen weight (eval, or LoRA-only training): materialise once
             if self._cache is None or self._cache.dtype != x.dtype:
                 self._cache = self.merged_weight(x.dtype)

@@ -64,6 +64,17 @@ def log(*a):
 
 
 def resolve_lr():
+    if A.lr.startswith("from:"):          # pick the lr of the DONE run with the lowest best val CE among runs/<prefix>*
+        import glob
+        best = None
+        for d in glob.glob(os.path.join(common.RUNS, A.lr[5:] + "*")):
+            s = load_json(os.path.join(d, "summary.json"))
+            if s and os.path.exists(os.path.join(d, "DONE")) and (best is None or s["best_val_ce"] < best[0]):
+                best = (s["best_val_ce"], float(s["lr"]), os.path.basename(d))
+        if best is None:
+            raise SystemExit(f"lr={A.lr}: no finished run matches")
+        log(f"[lr] {A.lr} -> {best[1]} (from {best[2]}, best val CE {best[0]:.4f})")
+        return best[1]
     if A.lr != "auto":
         return float(A.lr)
     ch = load_json(os.path.join(common.RUNS, "_lr_choice.json"))

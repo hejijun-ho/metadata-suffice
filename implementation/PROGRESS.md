@@ -4,6 +4,47 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-28 (later): pivot and E2 launched
+
+**Pivot**, following the plan's decision tree under "E1: no → the failure has another cause → retitle to that factor, keep the pipeline".
+- E0 and E1 did not support prior retention (H1). Base ≥ instruct, and 8/16-bit do not fail.
+- E0b found the real failure regime: quantization damage, meaning 2 bits and larger groups.
+- RQ1–RQ3 keep their structure, with damage in place of prior retention:
+  - RQ1: when does metadata-only fail? Under heavy damage.
+  - RQ2: can a pre-training damage probe predict the μ − LoRA gap?
+  - RQ3: place code flips where the probe says the damage is that metadata cannot fix.
+
+**E2 design** (`scripts/make_jobs_e2.py`, `scripts/probe.py`)
+- Target: gap = acc(μ, tuned lr) − acc(LoRA r64), per (model, task, bits, group).
+- Probes, forward-only, on task val data:
+  - Task-level: CE of the quantized model, ΔCE vs bf16, and KL(bf16‖quant) on the response tokens.
+  - First-token prior probe.
+  - Weight-space damage weighted by the task's input second moments: total relative damage `dmg`; the part a
+    per-group offset (= μ) cannot remove, `meta_dmg`; and the part a rank-64 correction (= LoRA) cannot remove, `lora_dmg`.
+  - Main hypothesis: gap ∝ −(meta_dmg − lora_dmg).
+  - A per-linear damage map (`layers.json`) is saved as the E3 allocation input.
+- Dev models (Qwen3-1.7B, Qwen2.5-1.5B):
+  - Configs already run: 2/64, 2/128, 3/64, 3/128, 4/64, 4/128, 8/64.
+  - New configs: 2/32, 2/256, 3/256. For each, μ lr is selected per cell from {1e-2, 3e-2, 1e-1} by best val CE (`--lr from:<prefix>`), then μ seeds 1–2 and LoRA seeds 0–2.
+- Held-out models (Qwen3-4B, Qwen2.5-3B):
+  - Configs: 2/64, 2/128, 2/256, 3/128, 3/256, 4/128.
+  - μ lr selection, then μ seed 1 and LoRA seeds 0–1.
+  - The predictor is fitted on the dev models only.
+- Placement:
+
+  | host | queue | jobs | workers |
+  |---|---|---|---|
+  | lab4090 | `e2_q3` | 78 | 2 |
+  | lab2 | `e2_q25` | 78 | 1 |
+  | lab5090-1 | `e2h_q3-4b` | 91 | 2 |
+  | lab5090-0 | `e2h_q25-3b` | 91 | 2 |
+
+  lab5090-0's workers wait until another user's vLLM job frees the GPU.
+- Smoke tests on lab2:
+  - The probe takes about 40 s and 4.9 GB for a 1.5B model.
+  - `--lr from:` picked 3e-2 for Qwen2.5 ViGGO w2g64, the same lr as the manual selection.
+- Code change: a dense (bf16) QLinear with nothing trainable now uses its weight directly instead of caching a second copy, so the probe can hold the bf16 and quantized models together. The numerics are unchanged.
+
 ## 2026-11-28
 
 - **E0b final.** The Qwen2.5 2-bit μ 3-seed reruns finished.
