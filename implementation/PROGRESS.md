@@ -4,6 +4,16 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-30: E2 resumed on lab5090-0
+
+- Resumed on lab5090-0 only; lab4090 and lab5090-1 stay free. All 25 remaining Qwen3-4B held-out jobs moved to `queues/lab5090-0/e2h_q3-4b_c.jsonl`:
+  - From lab5090-1: ViGGO w3g256 (LoRA s0/s1, μ s1), GSM8K w3g256 and both w4g128 blocks (21 jobs).
+  - From lab4090: GSM8K w3g128 (μ lr1e-1, LoRA s0/s1, μ s1; 4 jobs).
+  - Plus prep and 3 quant jobs. The Qwen3-4B snapshot is the same revision on all hosts.
+- The 5 finished μ lr-sweep runs those blocks depend on were copied over as records only, marked with `NOTE` "copied from <host>". `--lr from:` can then select without rerunning them, and `analyze_e2.py` counts each copied run only at its origin.
+- The moved jobs were removed from the lab5090-1 and lab4090 queue files, so a restart there cannot run them twice.
+- 2 workers, gated at 17 GB of free GPU memory, since 4B training takes 12–16 GB.
+
 ## 2026-11-29 (evening): paused, conclusions written
 
 - **All E2 GPU work stopped** to free lab5090-1 for another experiment. lab4090, lab5090-0 and lab5090-2 were already in use by others.

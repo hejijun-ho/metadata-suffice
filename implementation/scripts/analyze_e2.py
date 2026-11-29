@@ -39,6 +39,9 @@ def load():
         rid = os.path.basename(d)
         if not os.path.exists(os.path.join(d, "DONE")):
             continue
+        note = os.path.join(d, "NOTE")
+        if os.path.exists(note) and open(note).read().startswith("copied from"):
+            continue                                     # record copied to another host for --lr from:; counted at its origin
         cfg = json.load(open(cp))
         key = (cfg["model"], cfg["task"], int(cfg["bits"]), int(cfg["gs"]))
         pre = rid.split("_")[0]
