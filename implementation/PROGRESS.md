@@ -4,6 +4,28 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-29 (later): E2 second pass, first held-out test
+
+- **35 cells** with a gap and a probe:
+  - 18 Qwen3-1.7B and 9 Qwen2.5-1.5B (dev).
+  - 8 Qwen2.5-3B (held-out, 2 seeds each).
+  - Including the new 2-bit g32/g256 configs.
+- **Group size dominates at 2 bits.** g32 almost closes the gap and g256 widens it:
+  - Qwen2.5-1.5B ViGGO: −1.2 / −13.4 / −21.5 / −29.1 at g32 / 64 / 128 / 256.
+  - Qwen3-1.7B ViGGO: −3.2 / −3.3 / −12.8 / −16.9.
+  - Qwen3 GSM8K: −3.1 / −5.0 / −10.1 / −10.2.
+- **Held-out test** (fit gap ≈ a + b·log(probe) per task on both dev models, then predict Qwen2.5-3B):
+  - Weight-damage probes (dmg / meta_dmg / lora_dmg / meta−lora): Spearman ρ +0.81, MAE about 5 pts.
+  - Task-level CE of the quantized model (`ce_q`): ρ +0.93, MAE 3.7 pts.
+  - So the ranking of configs transfers to an unseen model, but the absolute gap is off by about 5 pts.
+- **Absolute damage levels are model-specific.** Qwen2.5-3B 2-bit has dmg 0.11–0.15, against 0.37–0.43 for Qwen3-1.7B, yet a larger gap (ViGGO g256 −23.0 vs −16.9).
+- The damage probes are still nearly collinear with one another. meta_irr and lora_irr (the damage fractions, not levels) are clearly worse predictors. So far the probes measure *how much* damage there is, not *what kind*.
+- **Fixes:**
+  - `evaluate.prior_probe` also ran out of memory on GSM8K on lab2. It now applies the LM head in chunks; a re-run on lab4090 reproduced the earlier probe.json to 5 digits.
+  - Qwen3-4B probes and training ran out of memory on lab5090-1 with three workers on one 32 GB card. That host now runs one 4B worker plus the 1.7B queue.
+  - lab4090 (free again) took the 4B 3/4-bit blocks and the failed 2-bit probes (`queues/lab4090/e2h_q3-4b_b.jsonl`).
+- `analyze_e2.py` ignores the abandoned lab5090-1 `E0b2_q25-*` copies; the E0b2R reruns are the valid ones.
+
 ## 2026-11-29: first E2 probe analysis
 
 - lab4090's E2 workers were paused for about 2.5 h so the GPU could be used for another course's homework, then restarted. No job was lost.

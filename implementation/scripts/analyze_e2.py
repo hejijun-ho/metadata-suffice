@@ -64,6 +64,8 @@ def cells(runs):
         lora = [r for r in rs if r["method"] == "lora" and r["pre"] in TRAIN_PREFIX and r["lr"] in ("auto", "2e-4")]
         tuned = [r for r in rs if r["method"] == "mu" and (r["pre"] in ("E0b2", "E0b2R") or
                                                          (r["pre"] == "E2" and "_mu_s" in r["id"]))]
+        if any(r["pre"] == "E0b2R" for r in tuned):    # E0b2 copies on lab5090-1 were abandoned (host down) and redone as E0b2R
+            tuned = [r for r in tuned if r["pre"] == "E0b2R"]
         if tuned:
             lr = tuned[0]["lr_res"]
             sweep0 = [r for r in rs if r["method"] == "mu" and r["seed"] == 0 and abs(r["lr_res"] - lr) < 1e-9 and
@@ -179,6 +181,30 @@ def main():
             outs.append(f"ρ {spearman(pred, true):+.2f}, MAE {sum(abs(x - y) for x, y in zip(pred, true)) / len(true):.1f}"
                         if len(true) >= 4 else "–")
         L.append(f"| {p} | " + " | ".join(outs) + " |")
+
+    DEV = ("q3-1.7b", "q25-1.5b")
+    held = sorted({r["model"] for r in rows} - set(DEV))
+    if held:
+        L += ["", "## Held-out test (fit on both dev models, per task; predict held-out models)", "",
+              "gap ≈ a + b·log(probe). This is the plan's E2 test: nothing from the held-out models is used in the fit.", "",
+              "| probe | " + " | ".join(f"{m}" for m in held) + " | all held-out |", "|---" * (len(held) + 2) + "|"]
+        for p in PROBES:
+            if p.startswith("prior"):
+                continue
+            outs, P, T = [], [], []
+            for m in held + [None]:
+                pred, true = [], []
+                for t in ("viggo", "gsm8k"):
+                    a = [r for r in rows if r["model"] in DEV and r["task"] == t]
+                    b = [r for r in rows if r["model"] not in DEV and (m is None or r["model"] == m) and r["task"] == t]
+                    if len(a) < 3 or not b:
+                        continue
+                    c0, c1 = fit([tx(r[p]) for r in a], [r["gap"] for r in a])
+                    pred += [c0 + c1 * tx(r[p]) for r in b]
+                    true += [r["gap"] for r in b]
+                outs.append(f"ρ {spearman(pred, true):+.2f}, MAE {sum(abs(x - y) for x, y in zip(pred, true)) / len(true):.1f}"
+                            f" (n={len(true)})" if len(true) >= 4 else "–")
+            L.append(f"| {p} | " + " | ".join(outs) + " |")
 
     L += ["", "## Cells", "",
           "| model | task | w | g | μ | LoRA | gap | n μ/LoRA | dmg | meta_dmg | lora_dmg | meta−lora | dce | kl |",

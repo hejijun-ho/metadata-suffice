@@ -1,0 +1,12 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q3-4b_viggo_w3g128",
+  "model": "q3-4b",
+  "task": "viggo",
+  "bits": 3,
+  "gs": 128,
+  "n": 256,
+  "bs": 8,
+  "rank": 64,
+  "chunk": 512,
+  "host": "netdb-5090-2"
+}

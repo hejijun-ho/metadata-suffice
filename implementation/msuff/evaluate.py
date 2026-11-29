@@ -97,14 +97,20 @@ def prior_probe(model, tok, task, rows, bs=16):
     for i in range(0, len(rows), bs):
         exs = [D.encode_example(tok, task, r) for r in rows[i:i + bs]]
         b = {k: v.to(model.device) for k, v in D.collate(exs, tok.pad_token_id).items()}
-        lg, tgt, msk = response_logits(model, b)
-        tot["ce_sum"] += float(F.cross_entropy(lg, tgt, reduction="sum"))
+        # hidden states only at supervised positions; the LM head runs in chunks ([N, 152k] fp32 is GBs on GSM8K)
+        hs = model.model(input_ids=b["input_ids"], attention_mask=b["attention_mask"], use_cache=False).last_hidden_state
+        lab = b["labels"][:, 1:]
+        msk = lab != -100
+        hs, tgt = hs[:, :-1][msk], lab[msk]
+        for c in range(0, tgt.numel(), 512):
+            tot["ce_sum"] += float(F.cross_entropy(model.lm_head(hs[c:c + 512]).float(), tgt[c:c + 512], reduction="sum"))
         ntok += int(tgt.numel())
-        # row of each example's first response position inside the flattened [N, V] logits
+        # row of each example's first response position inside the flattened [N, d] states
         starts = torch.cumsum(msk.sum(1), 0) - msk.sum(1)
+        lg = model.lm_head(hs[starts]).float()
         for j, e in enumerate(exs):
             pl = e["prompt_len"]
-            lp = F.log_softmax(lg[int(starts[j])], -1)
+            lp = F.log_softmax(lg[j], -1)
             t = e["input_ids"][pl]
             a = int(lp.argmax())
             tot["lp_target"] += float(lp[t])

@@ -1,0 +1,11 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q25-3b_gsm8k_w3g256",
+  "model": "q25-3b",
+  "task": "gsm8k",
+  "bits": 3,
+  "gs": 256,
+  "n": 256,
+  "bs": 8,
+  "rank": 64,
+  "host": "netdb-5090"
+}
