@@ -206,6 +206,36 @@ def main():
                             f" (n={len(true)})" if len(true) >= 4 else "–")
             L.append(f"| {p} | " + " | ".join(outs) + " |")
 
+    if held:
+        L += ["", "## Decision rule: does μ suffice (gap ≥ −2)?", "",
+              "One threshold per probe, chosen on the dev models only (best dev accuracy; same threshold for both "
+              "tasks), then applied to the held-out models. \"fail\" = gap < −2.", "",
+              "| probe | threshold | dev acc | held-out acc | held-out misses (fail predicted as ok) | false alarms |",
+              "|---|---|---|---|---|---|"]
+        dev = [r for r in rows if r["model"] in DEV]
+        ho = [r for r in rows if r["model"] not in DEV]
+        for p in ["dmg", "meta_dmg", "lora_dmg", "meta_minus_lora", "dce", "kl"]:
+            best = None
+            for th in sorted({r[p] for r in dev}):
+                acc = sum((r[p] >= th) == (r["gap"] < -2) for r in dev) / len(dev)
+                if best is None or acc > best[1]:
+                    best = (th, acc)
+            th = best[0]
+            hacc = sum((r[p] >= th) == (r["gap"] < -2) for r in ho) / len(ho)
+            miss = [r for r in ho if r[p] < th and r["gap"] < -2]
+            fa = [r for r in ho if r[p] >= th and r["gap"] >= -2]
+            name = lambda r: f"{r['model']} {r['task']} w{r['bits']}g{r['gs']} ({r['gap']:+.1f})"  # noqa: E731
+            L.append(f"| {p} | {th:.4g} | {best[1]:.2f} | {hacc:.2f} (n={len(ho)}) | "
+                     f"{', '.join(map(name, miss)) or '–'} | {', '.join(map(name, fa)) or '–'} |")
+        for label, rule in [("baseline: bits = 2", lambda r: r["bits"] == 2),
+                            ("baseline: bits = 2 and gs ≥ 64", lambda r: r["bits"] == 2 and r["gs"] >= 64)]:
+            dacc = sum(rule(r) == (r["gap"] < -2) for r in dev) / len(dev)
+            hacc = sum(rule(r) == (r["gap"] < -2) for r in ho) / len(ho)
+            miss = [r for r in ho if not rule(r) and r["gap"] < -2]
+            fa = [r for r in ho if rule(r) and r["gap"] >= -2]
+            L.append(f"| {label} | – | {dacc:.2f} | {hacc:.2f} (n={len(ho)}) | "
+                     f"{', '.join(map(name, miss)) or '–'} | {', '.join(map(name, fa)) or '–'} |")
+
     L += ["", "## Cells", "",
           "| model | task | w | g | μ | LoRA | gap | n μ/LoRA | dmg | meta_dmg | lora_dmg | meta−lora | dce | kl |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]

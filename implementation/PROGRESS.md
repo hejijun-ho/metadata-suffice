@@ -4,6 +4,18 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-29 (evening): paused, conclusions written
+
+- **All E2 GPU work stopped** to free lab5090-1 for another experiment. lab4090, lab5090-0 and lab5090-2 were already in use by others.
+  - The in-flight job was killed and requeued.
+  - Remaining: 21 Qwen3-4B jobs on lab5090-1 (`e2h_q3-4b`) and 4 on lab4090 (`e2h_q3-4b_b`). Resume steps are in `results/E2_report.md` §5.
+- **Conclusions written up in `results/E2_report.md`.** Data: 59 cells, with the dev models complete, Qwen2.5-3B complete and Qwen3-4B at 7/12.
+  - RQ1: μ fails at 2 bits unless g = 32, and marginally at 3-bit g ≥ 128 on the small models.
+  - RQ2: probes rank cells well within a model. Across models, `ce_q` is best (held-out ρ 0.84, MAE 3.1). The offset-vs-low-rank decomposition adds nothing over total damage.
+  - For the "does μ suffice" decision, held-out accuracy is 1.00 for `kl` and 0.95 for `dmg`. But "bits = 2" also scores 1.00, because the held-out set has no boundary cells yet.
+- `analyze_e2.py` gained a decision-rule section that compares probes with bit-width baselines.
+- Caveat found while writing: 15/28 2-bit cells selected μ lr 1e-1, the top of the E2 grid. A 3e-1 check is still needed for g256 and the held-out models.
+
 ## 2026-11-29 (afternoon): Qwen2.5-3B held-out complete
 
 - The `e2h_q25-3b` queue on lab5090-0 finished (91/91), giving 12 held-out cells. Analysis now covers 51 cells.
