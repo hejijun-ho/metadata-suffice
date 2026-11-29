@@ -4,6 +4,16 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-29 (afternoon): Qwen2.5-3B held-out complete
+
+- The `e2h_q25-3b` queue on lab5090-0 finished (91/91), giving 12 held-out cells. Analysis now covers 51 cells.
+- **Held-out test**, fitted on the dev models only (Qwen2.5-3B, n=12):
+  - `ce_q`: Spearman ρ +0.92, MAE 2.7 pts.
+  - Weight-damage probes: ρ +0.79, MAE 4.5 pts.
+  - KL: ρ +0.74, MAE 4.3 pts.
+- The task-level CE of the quantized model is the best single predictor so far. The weight-space probes (including meta−lora) rank well but are no better than plain total damage.
+- lab5090-0 and lab5090-2 are now in use for homework runs until about 19:00. My idle workers on lab5090-0 were stopped, and nothing of mine runs there.
+
 ## 2026-11-29 (later): E2 second pass, first held-out test
 
 - **35 cells** with a gap and a probe:

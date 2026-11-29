@@ -1,0 +1,12 @@
+{
+  "out": "$MSUFF_ROOT/runs/E2probe_q25-1.5b_gsm8k_w4g64",
+  "model": "q25-1.5b",
+  "task": "gsm8k",
+  "bits": 4,
+  "gs": 64,
+  "n": 256,
+  "bs": 4,
+  "rank": 64,
+  "chunk": 512,
+  "host": "yuchien-B660M-GAMING-X-AX-DDR4"
+}
