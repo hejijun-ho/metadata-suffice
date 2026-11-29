@@ -25,6 +25,10 @@ Job definitions are kept per host in `queues/<host>/*.jsonl`.
   - Qwen3-4B probes and training ran out of memory on lab5090-1 with three workers on one 32 GB card. That host now runs one 4B worker plus the 1.7B queue.
   - lab4090 (free again) took the 4B 3/4-bit blocks and the failed 2-bit probes (`queues/lab4090/e2h_q3-4b_b.jsonl`).
 - `analyze_e2.py` ignores the abandoned lab5090-1 `E0b2_q25-*` copies; the E0b2R reruns are the valid ones.
+- lab4090 was handed back to the homework runs again, for an open-ended time.
+  - Before it stopped it finished the 6 Qwen3-4B 2-bit probes and the ViGGO w3g128 block.
+  - Its 24 unstarted w3g256 and w4g128 jobs went back to lab5090-1's `e2h_q3-4b` queue.
+  - The half-done GSM8K w3g128 block (4 jobs) stays queued on lab4090.
 
 ## 2026-11-29: first E2 probe analysis
 
