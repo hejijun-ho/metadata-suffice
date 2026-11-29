@@ -13,6 +13,7 @@ Job definitions are kept per host in `queues/<host>/*.jsonl`.
   - RQ1: μ fails at 2 bits unless g = 32, and marginally at 3-bit g ≥ 128 on the small models.
   - RQ2: probes rank cells well within a model. Across models, `ce_q` is best (held-out ρ 0.84, MAE 3.1). The offset-vs-low-rank decomposition adds nothing over total damage.
   - For the "does μ suffice" decision, held-out accuracy is 1.00 for `kl` and 0.95 for `dmg`. But "bits = 2" also scores 1.00, because the held-out set has no boundary cells yet.
+- Raw generations and logs published as Release [`runs-2026-11-29`](https://github.com/hejijun-ho/metadata-suffice/releases/tag/runs-2026-11-29), one tarball per host, including lab5090-1's logs.
 - `analyze_e2.py` gained a decision-rule section that compares probes with bit-width baselines.
 - Caveat found while writing: 15/28 2-bit cells selected μ lr 1e-1, the top of the E2 grid. A 3e-1 check is still needed for g256 and the held-out models.
 
