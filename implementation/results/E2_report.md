@@ -118,10 +118,11 @@ E2 is complete: 64 cells, every held-out cell included. First written 2026-11-29
 ## 4. Caveats
 
 - Held-out cells have 2 seeds, and 1 tuned μ seed plus the lr-sweep seed. Typical seed std is 0.5–2 pts on ViGGO and up to 6 on Qwen2.5 2-bit, so gaps under about 2 pts are not distinguishable from 0.
-- **μ lr at the grid edge.** The μ lr grid at the new configs is {1e-2, 3e-2, 1e-1}, selected by val CE. Under-tuned μ would inflate the gap.
+- **μ lr at the grid edge (checked, 2026-12-01).** The μ lr grid at the new configs is {1e-2, 3e-2, 1e-1}, selected by val CE. Under-tuned μ would inflate the gap.
   - 15 of the 28 2-bit cells selected 1e-1, the top of the grid.
-  - 3e-1 was tested only for the dev 2-bit g64/g128 cells in E0b, where it diverged or degraded.
-  - For 2-bit g256 and the held-out 2-bit cells at 1e-1, a higher lr is untested. Those gaps are upper bounds on μ's shortfall until a 3e-1 check is run.
+  - 3e-1 was run on all 15: 6 dev cells in E0b, and the other 9 in queue `e2_lrchk` (lab5090-0).
+  - 3e-1 diverged in every one. On the 9 new cells best val CE was 0.83–4.98 against 0.02–0.65 at 1e-1, with test acc 0–2%.
+  - So 1e-1 is an interior optimum and the 2-bit gaps are not an artifact of the lr grid.
   - At 3 bits, 12 of 17 cells selected 1e-2, the bottom of the grid. The E0 sweep found 1e-2 best at 3/4 bits.
 - Two tasks only. GSM8K accuracies are low at 2 bits (7–46%), so its gaps are compressed.
 
@@ -131,7 +132,7 @@ E2 is complete. All queues are done: `e2_q3`, `e2_q3m`, `e2_q25`, `e2h_q25-3b`, 
 - The remaining Qwen3-4B jobs were moved to lab5090-0 after lab5090-1 was released. The lr-sweep runs they depend on were copied as records only, with a `copied from <host>` NOTE. `analyze_e2.py` skips those copies, so no run is counted twice.
 - Raw runs and logs: GitHub Release `runs-2026-11-30`.
 
-Possible next steps (not started):
-- μ lr 3e-1 check on the 2-bit cells that chose 1e-1 (caveat above).
+Next steps:
+- ~~μ lr 3e-1 check~~: done, 1e-1 stands (caveat above).
 - E3: code-flip allocation from `layers.json`. The g256 outlier layer above shows that per-layer offset-irreducible damage, not total damage, should drive the allocation.
 - Bootstrap CIs / TOST on the "within 2 pts" claims.

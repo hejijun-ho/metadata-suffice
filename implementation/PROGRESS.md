@@ -4,6 +4,26 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-12-01: lr check done, E3 started
+
+- **μ lr 3e-1 check.** All 15 2-bit cells that chose the grid-top lr 1e-1 now have a 3e-1 run: 6 in E0b, 9 in queue `e2_lrchk`.
+  - 3e-1 diverges in every one: best val CE 0.83–4.98 against 0.02–0.65 at 1e-1, test acc 0–2%.
+  - So the 2-bit gaps stand; `E2_report.md` §4 is updated.
+- **E3 code flips** (`msuff/flips.py`, `train.py --flip_*`): flips of ±1 code step against the gradient, in 9 rounds at 10–50% of training, each round backtracked on held-out train batches.
+  - **Dev runs:** Qwen3-1.7B ViGGO 2-bit g128, 80 steps, 0.1% budget; μ-only val CE 0.596.
+  - **Gradient-ranked selection fails.** Top flips by |G|s − ½Fs² land on the most sensitive weights and interact far beyond the diagonal model. Applying all of them raised held-out loss 5.1 → 8.5, even after the fixes below, and only ~150–200 per round survive backtracking.
+  - **Bugs fixed along the way:**
+    - `F` must be built from the same summed loss as `G`; with the mean loss it is ~N tokens too small.
+    - Diversity caps per row and column.
+  - **Random positions moved against the gradient work:** ~0.5–0.8 M flips accepted, val CE 0.552–0.579 for every allocation.
+  - So E3 arms differ only in the **per-layer allocation**: uniform, random, grad (∝ Σ|G|s), probe_meta and probe_err, with positions random inside a layer. Gradient top-K is kept as the ablation arm `top`.
+- **Grid** `queues/lab5090-0/e3_q3.jsonl` (32 jobs, one at a time on lab5090-0, ≤16 GB, sharing the GPU with another session):
+  - Cells: Qwen3-1.7B ViGGO and GSM8K, 2-bit g128.
+  - Budgets: 0.01%, 0.1%, 1%.
+  - 5 arms at every budget, plus `top` at 0.1%.
+  - μ at lr 1e-1, seed 1, matching `E0b2_*_mu_s1`.
+- `export_runs.py` now also keeps `flips.json`.
+
 ## 2026-11-30: E2 complete
 
 - Queue `e2h_q3-4b_c` on lab5090-0 finished, 29/29 with no failures. All 64 E2 cells now have both a probe and a gap. `results/E2_report.md` is updated with the final numbers.

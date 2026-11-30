@@ -52,6 +52,7 @@ def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora
                     m = QLinear(lin.out_features, lin.in_features, gs, q=d["q"], scale=d["scale"],
                                 zero=d["zero"], ref4=d["ref4"], **kw)
                 m.name = name
+                m.maxq = (1 << bits) - 1 if qs is not None else None
                 setattr(sub, cn, m)
                 n += 1
     assert n == 7 * len(model.model.layers), n
@@ -86,12 +87,14 @@ def load_trainable_state(model, state):
                 p.copy_(state[f"{m.name}.{k}"].to(p.device, p.dtype))
 
 
-def patch_stats(model, method):
-    """Bytes of a deployable task patch relative to the shared base (fp16 metadata, fp16 LoRA)."""
+def patch_stats(model, method, code_flips=0):
+    """Bytes of a deployable task patch relative to the shared base (fp16 metadata, fp16 LoRA,
+    code flips as a sparse diff: 4 bytes per flip = 31-bit flat index + sign)."""
     qls = qlinears(model)
     n_meta = sum(m.mu.numel() if m.mu is not None else 0 for m in qls) + \
         sum(m.gamma.numel() if m.gamma is not None else 0 for m in qls)
     n_lora = sum(m.lora_A.numel() + m.lora_B.numel() for m in qls if m.lora_r > 0)
     n_w = sum(m.out_features * m.in_features for m in qls)
-    return dict(meta_params=n_meta, lora_params=n_lora, code_flips=0, patch_bytes=2 * (n_meta + n_lora),
+    return dict(meta_params=n_meta, lora_params=n_lora, code_flips=code_flips,
+                patch_bytes=2 * (n_meta + n_lora) + 4 * code_flips,
                 linear_weights=n_w, native=(method != "lora"))

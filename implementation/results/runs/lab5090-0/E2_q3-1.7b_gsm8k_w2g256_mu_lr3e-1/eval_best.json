@@ -1,0 +1,15 @@
+{
+  "task": "gsm8k",
+  "n": 1319,
+  "acc": 0.0,
+  "acc_extract": 0.0,
+  "no_stop": 0.0,
+  "cats": {
+    "format_error": 1.0
+  },
+  "acc_loose": 0.0,
+  "eval_time_s": 467.64594650268555,
+  "ckpt": "best",
+  "step": 850,
+  "val_ce": 4.976002178815212
+}

@@ -68,6 +68,14 @@ class _QLinearFn(torch.autograd.Function):
         if mu is not None and ctx.needs_input_grad[3]:
             xs = x2.view(-1, G, mod.gs).sum(-1)                         # [T, G] group sums
             gmu = (g2.t() @ xs) * mod.unit                              # [out, G]
+        if getattr(mod, "gw", None) is not None:                        # E3 flip scoring: accumulate dL/dW
+            mod.gw.addmm_(g2.t(), x2)
+            if getattr(mod, "fd", None) is not None:                    # exact per-token diagonal Fisher
+                mod.fd.add_((g2 * g2).t() @ (x2 * x2))                # bf16 store, fp32 product
+            else:                                                       # K-FAC diagonal factors
+                mod.ax.add_((x2 * x2).sum(0))
+                mod.bg.add_((g2 * g2).sum(0))
+                mod.nt += x2.shape[0]                                    # tokens, for the K-FAC 1/N
         if gamma is not None and ctx.needs_input_grad[2]:
             gW = g2.t() @ x2                                            # [out, in]
             ggamma = (gW * base).view(out_f, G, mod.gs).sum(-1)         # dL/dgamma = sum_k gW * W_base

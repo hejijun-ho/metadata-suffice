@@ -43,6 +43,15 @@ ap.add_argument("--lora_r", type=int, default=64)
 ap.add_argument("--lora_alpha", type=int, default=128)
 ap.add_argument("--save_patch", action="store_true", help="save the best trainable state (fp16)")
 ap.add_argument("--train_n", type=int, default=-1, help=">0: only the first N training examples (smoke)")
+# E3: sparse code flips on top of mu (msuff/flips.py). Budget = fraction of all linear weights, split evenly
+# over the rounds; each round scores flips with dL/dW summed over --flip_batches extra train batches.
+ap.add_argument("--flip_frac", type=float, default=0.0, help="code-flip budget as a fraction of weights (0.001 = 0.1%%)")
+ap.add_argument("--flip_alloc", default="grad", help="uniform | random | grad | probe_meta | probe_err | top (see msuff/flips.py)")
+ap.add_argument("--flip_rounds", default="0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5", help="training fractions at which a flip round runs")
+ap.add_argument("--flip_batches", type=int, default=16)
+ap.add_argument("--flip_curv", default="diag", choices=["diag", "kfac"])
+ap.add_argument("--flip_check", type=int, default=8, help="held-out train batches for the per-round backtracking test")
+ap.add_argument("--flip_layers", default=None, help="E2 layers.json for probe_* (path, or relative to MSUFF_ROOT)")
 A = ap.parse_args()
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -134,6 +143,64 @@ def main():
         return lr * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, total - warm)))
 
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    flip_at, flip_log, n_flips = {}, [], 0
+    if A.flip_frac > 0:
+        from msuff import flips as FL
+        assert A.flip_alloc in FL.ALLOCS and A.bits < 16
+        qls = M.qlinears(model)
+        n_w = sum(m.out_features * m.in_features for m in qls)
+        fr = [float(x) for x in A.flip_rounds.split(",")]
+        K_round = int(round(A.flip_frac * n_w / len(fr)))
+        flip_at = {min(total - 1, int(f * total)) + 1: K_round for f in fr}   # 1-based step before which a round runs
+        info = None
+        if A.flip_alloc.startswith("probe"):
+            lp = A.flip_layers if os.path.isabs(A.flip_layers) else os.path.join(common.ROOT, A.flip_layers)
+            info = FL.load_layer_info(lp)
+        fgen_cpu = torch.Generator().manual_seed(10_000 + A.seed)              # scoring batches: separate stream,
+        fgen_gpu = torch.Generator(device="cuda").manual_seed(A.seed)          # so the training order matches mu-only
+        log(f"[flip] {A.flip_alloc} budget {A.flip_frac:g} = {K_round * len(fr)} flips of {n_w}, rounds at steps {sorted(flip_at)}")
+
+    def batch_loss(idss):
+        tot = 0.0
+        with torch.no_grad():
+            for ids in idss:
+                bb = {k: v.cuda() for k, v in D.collate([exs[j] for j in ids], tok.pad_token_id).items()}
+                lg, tg, _ = E.response_logits(model, bb)
+                tot += float(torch.nn.functional.cross_entropy(lg, tg))
+                del lg
+        return tot / len(idss)
+
+    def flip_round(step, K):
+        nonlocal n_flips
+        model.train()
+        FL.start_scoring(qls, A.flip_curv)
+        for _ in range(A.flip_batches):
+            ids = torch.randint(len(exs), (A.bs,), generator=fgen_cpu).tolist()
+            bb = {k: v.cuda() for k, v in D.collate([exs[j] for j in ids], tok.pad_token_id).items()}
+            lg, tg, _ = E.response_logits(model, bb)
+            # SUMMED token loss: G and the per-token Fisher F = sum_t g_t^2 x_t^2 then describe the same objective
+            # (with the mean loss F would be ~T x too small and huge gradient-aligned steps would look safe)
+            torch.nn.functional.cross_entropy(lg, tg, reduction="sum").backward()
+            del lg
+        opt.zero_grad(set_to_none=True)                                        # discard the mu grads of scoring
+        cand = FL.select_round(qls, K, A.flip_alloc, info, fgen_gpu, A.seed)
+        held = [torch.randint(len(exs), (A.bs,), generator=fgen_cpu).tolist() for _ in range(A.flip_check)]
+        model.eval()
+        l0, kept, tried = batch_loss(held), 0.0, []
+        for rho in FL.RHOS:                                                    # backtracking on held-out batches
+            FL.apply(qls, cand, rho, +1)
+            l1 = batch_loss(held)
+            tried.append((rho, round(l1, 4)))
+            if l1 < l0:
+                kept = rho
+                break
+            FL.apply(qls, cand, rho, -1)
+        model.train()
+        done = {n: int(round(kept * c[0].numel())) for n, c in cand.items()} if kept else {}
+        got = sum(done.values())
+        n_flips += got
+        flip_log.append(dict(step=step, budget=K, rho=kept, loss_before=l0, tried=tried, applied=got, per_layer=done))
+        log(f"[flip] step {step}: {got}/{K} flips applied (rho {kept}, loss {l0:.4f} -> {tried}) total {n_flips}")
     log(f"[train] {len(exs)} examples, {total} steps (bs {A.bs}), {n_par / 1e6:.2f}M trainable params, lr {lr}")
     g = torch.Generator().manual_seed(A.seed)
     order, pos = torch.randperm(len(exs), generator=g).tolist(), 0
@@ -145,6 +212,10 @@ def main():
     t0 = time.time()
     run_loss = 0.0
     for step in range(1, total + 1):
+        if step in flip_at:
+            flip_round(step, flip_at[step])
+            if step == max(flip_at):     # codes changed: only checkpoints after the last round are valid "best"
+                best = dict(val_ce=float("inf"), step=step, state=M.trainable_state(model))
         if pos + A.bs > len(order):
             order, pos = torch.randperm(len(exs), generator=g).tolist(), 0
         b = D.collate([exs[j] for j in order[pos:pos + A.bs]], tok.pad_token_id)
@@ -183,7 +254,7 @@ def main():
 
     summary = dict(steps=total, train_time_s=train_time, n_trainable=n_par, lr=lr, best_step=best["step"],
                    best_val_ce=best["val_ce"], last_val_ce=last_val, val_ce_0=v0,
-                   peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30, **M.patch_stats(model, A.method))
+                   peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30, **M.patch_stats(model, A.method, n_flips))
     evals = [c.strip() for c in A.eval.split(",") if c.strip()]
     if "last" in evals:
         r = E.generate_eval(model, tok, A.task, test_rows, A.eval_bs, os.path.join(OUT, "preds_last.jsonl"), log)
@@ -199,6 +270,8 @@ def main():
     if A.save_patch:
         from safetensors.torch import save_file
         save_file({k: v.half().contiguous() for k, v in best["state"].items()}, os.path.join(OUT, "patch_best.safetensors"))
+    if flip_log:
+        dump_json(flip_log, os.path.join(OUT, "flips.json"))
     summary["wall_s"] = time.time() - t_start
     dump_json(summary, os.path.join(OUT, "summary.json"))
     open(os.path.join(OUT, "DONE"), "w").close()
