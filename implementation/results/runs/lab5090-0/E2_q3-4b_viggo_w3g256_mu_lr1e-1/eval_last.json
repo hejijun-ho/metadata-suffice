@@ -1,0 +1,14 @@
+{
+  "task": "viggo",
+  "n": 1083,
+  "acc": 0.0,
+  "acc_extract": 0.0,
+  "no_stop": 0.0,
+  "cats": {
+    "format_error": 1.0
+  },
+  "eval_time_s": 22.98545742034912,
+  "ckpt": "last",
+  "step": 637,
+  "val_ce": 4.252848389229049
+}

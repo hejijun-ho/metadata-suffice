@@ -4,6 +4,14 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-11-30: E2 complete
+
+- Queue `e2h_q3-4b_c` on lab5090-0 finished, 29/29 with no failures. All 64 E2 cells now have both a probe and a gap. `results/E2_report.md` is updated with the final numbers.
+- Qwen3-4B passes at 3 bits for every group size (g128 −0.4 / +1.1, g256 −0.6 / +1.3) and at 4-bit g128 (−0.4 / +1.9). The candidate held-out boundary cells all pass, so held-out still has no boundary cell. "bits = 2" stays at 1.00 held-out, as does `kl`; `dmg` drops to 0.88 from 2 false alarms on Qwen3-4B g256.
+- The false alarms come from one layer: Qwen3-4B `layers.6.mlp.down_proj` at g256 carries 57% of the weighted error at 3 bits, all of it a per-group constant (meta_irr 0). `meta_dmg` is unaffected. This is relevant for E3 allocation.
+- Held-out regression with all 24 cells: `ce_q` ρ 0.82, MAE 3.0; Qwen3-4B alone recovers to ρ 0.81 (was 0.39 at n=7).
+- Raw runs and logs: Release [`runs-2026-11-30`](https://github.com/hejijun-ho/metadata-suffice/releases/tag/runs-2026-11-30).
+
 ## 2026-11-30: E2 resumed on lab5090-0
 
 - Resumed on lab5090-0 only; lab4090 and lab5090-1 stay free. All 25 remaining Qwen3-4B held-out jobs moved to `queues/lab5090-0/e2h_q3-4b_c.jsonl`:
