@@ -6,11 +6,11 @@ gradient-only allocation?
 
 **Plan's expected result.** Prior-guided flips within 0.1% recover most of the gap and beat the other allocations.
 
-**Answer so far: no on both counts.**
+**Answer: no on both counts.**
 - Up to the ~0.1% of weights that could be applied, flips do not move μ at all under full training. Val CE and test
   accuracy stay inside the μ-only seed range on both cells, for every allocation and budget.
 - Allocation does not matter, even though the rules put the flips in very different layers.
-- A true 1% budget is still running (E3b, below).
+- A true 1% schedule (E3b) applies 0.2–0.4% and makes things slightly worse.
 
 ## Setup
 
@@ -83,11 +83,24 @@ Test accuracy (%), with val CE in parentheses. "applied" is the fraction of weig
 - **The 80-step gain was a speed-up, not added capacity.** In the short dev runs, flips lowered val CE by 6–7%, acting as extra sign-gradient steps while μ was still far from converged. Over a full epoch μ reaches the same point without them.
 - **Large budgets cannot be applied in a few big rounds.** The 1% arm's rounds of 1.57 M flips were all cut to ρ = 1/16, so only ~0.06% landed. The 0.1% rounds (157k) were usually accepted whole or at ¼. The concentrated rules (grad, probe_*) were cut more often, because their flips are denser in the layers they favour.
 
-## E3b: a true 1% budget (running, queue `e4_q3` on lab5090-0)
+## E3b: a true 1% budget (60 small rounds)
 
-1% is split into 60 rounds of ~0.017% (the size E3 accepted whole) between 5% and 93.5% of training:
-- uniform, probe_meta and grad on both cells;
-- plus code-only flips (μ frozen at lr 0) on ViGGO, the GradCodeS-like point for E4.
+1% was split into 60 rounds of ~0.017% between 5% and 93.5% of training, with 4 scoring and 2 check batches per round.
+The applied fraction was still only 0.2–0.4%: most rounds were cut to ρ = ¼ or less.
+
+| run | applied | ViGGO acc (val CE) | GSM8K acc (val CE) |
+|---|---|---|---|
+| μ-only s1 / s2 | – | 75.0 / 71.7 (0.040 / 0.050) | 11.1 / 10.0 (0.598 / 0.603) |
+| uniform | 0.26% / 0.40% | 72.1 (0.048) | 9.9 (0.612) |
+| probe_meta | 0.20% / 0.24% | 72.7 (0.046) | 9.2 (0.614) |
+| grad | 0.20% / 0.23% | 72.3 (0.052) | 9.5 (0.618) |
+| code-only (μ frozen) | 0.22% | 0.0 (1.84) | – |
+
+**More flips make things slightly worse, not better.**
+- On GSM8K, val CE rises from 0.598 to 0.612–0.618, which is outside the μ seed range. Accuracy falls 1–2 points.
+- On ViGGO, every arm ends at or just below μ-only's lower seed.
+- Code-only flips (GradCodeS-like, no metadata training) recover nothing from the 2-bit model.
+- Sparse ±1 code moves against the gradient are not a useful way to spend patch bytes here, whichever layers get them.
 
 ## Status against the plan
 
