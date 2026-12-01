@@ -4,6 +4,19 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-12-02: E3b and E4 complete
+
+- Queue `e4_q3` finished, 52/52 with no failures.
+- **E3b** (a true 1% budget, 60 rounds): 0.2–0.4% applied, and slightly worse than μ-only.
+  - ViGGO 72.1–72.7; GSM8K 9.2–9.9, val CE 0.612–0.618 against 0.598.
+  - Code-only flips reach 0%.
+  - E3 is a negative result (`results/E3_report.md`).
+- **E4** (accuracy vs patch bytes, ViGGO, 3 seeds per point): `results/E4_report.md`, figure `results/figures/E4_acc_vs_bytes.png`.
+  - **2-bit g128:** LoRA r1 (2.2 MB) 82.4 against μ (22 MB) 73.3, PEQA 76.4 and μ+γ (44 MB) 78.5.
+  - **3-bit g64:** every method falls within 93.9–94.7, and LoRA r1 at 2.2 MB matches μ at 44 MB.
+  - Low-rank LoRA dominates on bytes. Metadata-only's only advantage left is the native runtime format (E6).
+- Raw runs and logs: Release `runs-2026-12-02`.
+
 ## 2026-12-01 (afternoon): E3 grid done, negative result; E3b + E4 queued
 
 - `e3_q3` finished, 32/32 with no failures. Write-up: `results/E3_report.md`.
