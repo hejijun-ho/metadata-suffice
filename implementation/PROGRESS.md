@@ -4,6 +4,16 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-12-01 (afternoon): E3 grid done, negative result; E3b + E4 queued
+
+- `e3_q3` finished, 32/32 with no failures. Write-up: `results/E3_report.md`.
+- **Under full training, code flips do not move μ on the failing cells.** This holds for every allocation (uniform, random, grad, probe_meta, probe_err, top) and every budget.
+  - ViGGO 2-bit g128: 72.0–76.9 against μ-only 71.7–75.0 and LoRA 84–87.
+  - GSM8K: 8.6–11.1 against μ-only 10.0–11.1 and LoRA 20–21.
+- The probe allocations differ sharply from uniform and grad (late-layer `q_proj` / `k_proj` against MLP), yet give the same outcome. H3 is not supported.
+- The 1% budget was cut by backtracking to ~0.06% applied. Queue `e4_q3` (26 jobs, lab5090-0) therefore starts with **E3b**: 1% split into 60 rounds, arms uniform / probe_meta / grad on both cells, plus code-only flips.
+- **E4** (accuracy vs patch bytes, ViGGO 2-bit g128 and 3-bit g64) follows in the same queue: LoRA r ∈ {1, 4, 16}, PEQA and μ+γ, each with an lr sweep.
+
 ## 2026-12-01: lr check done, E3 started
 
 - **μ lr 3e-1 check.** All 15 2-bit cells that chose the grid-top lr 1e-1 now have a 3e-1 run: 6 in E0b, 9 in queue `e2_lrchk`.
