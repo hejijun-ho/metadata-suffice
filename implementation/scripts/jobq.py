@@ -58,7 +58,7 @@ def ready(j, st):
         all(os.path.exists(os.path.join(common.ROOT, p)) for p in j.get("needs", []))
 
 
-def worker(qs, slot):
+def worker(qs, slot, drain=False):
     os.makedirs(LOCKS, exist_ok=True)
     os.makedirs(common.LOGS, exist_ok=True)
     host = socket.gethostname()
@@ -79,6 +79,9 @@ def worker(qs, slot):
                 picked = j
                 break
         if picked is None:
+            if drain and not any(v == "pending" for v in st.values()):
+                print("[worker] --drain: nothing left to start, exiting", flush=True)
+                return
             if os.path.exists(os.path.join(common.QUEUE, "STOP")):
                 print("[worker] STOP file found, exiting", flush=True)
                 return
@@ -153,5 +156,6 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["worker", "status", "unlock"])
     ap.add_argument("--queue", nargs="+", required=True)
     ap.add_argument("--slot", default="0")
+    ap.add_argument("--drain", action="store_true", help="exit once no pending job is left (batch schedulers)")
     A = ap.parse_args()
-    {"worker": lambda: worker(A.queue, A.slot), "status": lambda: status(A.queue), "unlock": lambda: unlock(A.queue)}[A.cmd]()
+    {"worker": lambda: worker(A.queue, A.slot, A.drain), "status": lambda: status(A.queue), "unlock": lambda: unlock(A.queue)}[A.cmd]()
