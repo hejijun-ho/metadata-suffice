@@ -4,6 +4,14 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-12-04 (later): E3m done: bits help, but the probe does not pick where
+
+- `e3m_q3` 24/24 done. ViGGO ran on lab5090-0. GSM8K ran on nano5 (new host: Slurm, one H100, job 515605, 3 h 53 min, `scripts/slurm_worker.sh`, `jobq --drain`). Write-up: `results/E3m_report.md`.
+- **Upgrading 25% of linear weights to 3-bit g64 and training μ reaches the LoRA r64 level.** ViGGO 79.6 (probe) / 86.2 (random); GSM8K 19.6 / 20.6.
+- **At 2–10%, every run stays close to μ-only.**
+- **Random linears match or beat the probe's choice at every budget.** The probe puts the bits on late `q_proj` / `k_proj`; random choices put most of them on MLP weights.
+- **Uniformly smaller groups match the best mixed run.** E2 μ at 2-bit g64 (2.5 bits/weight) gives 85.1 / 20.7. So the efficient native knob is a finer-grouped shared base, not a targeted per-task upgrade.
+
 ## 2026-12-04: direction decided, E3m (native mixed precision) started
 
 - **Decision (with the user): keep the native-format constraint.** The patch must deploy as plain GPTQ with no adapter branch, so LoRA stays a reference, not a remedy. The open question becomes: where μ fails, where should extra *bits* go so that μ suffices again?

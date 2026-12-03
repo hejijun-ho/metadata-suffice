@@ -14,7 +14,7 @@ import shutil
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(HERE, "results")
 KEEP = re.compile(r"^(config\.json|summary\.json|eval_\w+\.json|metrics\.jsonl|probe\.json|layers\.json|flips\.json|_?lr_choice\.json|NOTE|DONE|FAILED)$")
-HOME = re.compile(r"/home/[^/\"\s]+/msuff")
+HOME = re.compile(r"/(?:home|work)/[^/\"\s]+/msuff")
 
 n = 0
 for src in sorted(glob.glob(os.path.join(SRC, "runs_*"))):
