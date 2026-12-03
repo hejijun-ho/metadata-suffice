@@ -112,8 +112,12 @@ def _first(o):
 
 
 @torch.no_grad()
-def quantize_model(model, calib, bits, gs, dev="cuda"):
-    """Sequential GPTQ over model.model.layers. Returns {name: dict(q, scale, zero, ref4)} on CPU."""
+def quantize_model(model, calib, bits, gs, dev="cuda", override=None):
+    """Sequential GPTQ over model.model.layers. Returns {name: dict(q, scale, zero, ref4)} on CPU.
+
+    override: {name: (bits, gs)} for linears quantized differently (E3m mixed precision); the later layers
+    are calibrated on the outputs of the already mixed-quantized earlier layers, as in a normal GPTQ run."""
+    override = override or {}
     layers = model.model.layers
     model.model.embed_tokens.to(dev)
     model.model.rotary_emb.to(dev)
@@ -168,9 +172,10 @@ def quantize_model(model, calib, bits, gs, dev="cuda"):
             h.remove()
         for n, m in mods.items():
             W = m.weight.data.float()
-            q, s, z = gptq_layer(W, H[n], bits, gs)
-            result[n] = dict(q=pack(q, bits).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_unit(W, gs).cpu())
-            m.weight.data = (s.repeat_interleave(gs, 1) * (q.float() - z.repeat_interleave(gs, 1))).to(m.weight.dtype)
+            b, g = override.get(n, (bits, gs))
+            q, s, z = gptq_layer(W, H[n], b, g)
+            result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_unit(W, g).cpu())
+            m.weight.data = (s.repeat_interleave(g, 1) * (q.float() - z.repeat_interleave(g, 1))).to(m.weight.dtype)
         del H
         inps = [_first(layer(x, **kw)) for x in inps]
         layer.cpu()
@@ -179,7 +184,7 @@ def quantize_model(model, calib, bits, gs, dev="cuda"):
     return result
 
 
-def save_qstate(result, bits, gs, out_dir, meta):
+def save_qstate(result, bits, gs, out_dir, meta, override=None):
     from safetensors.torch import save_file
     os.makedirs(out_dir, exist_ok=True)
     flat = {}
@@ -189,7 +194,8 @@ def save_qstate(result, bits, gs, out_dir, meta):
     save_file(flat, os.path.join(out_dir, "qstate.safetensors.tmp"))
     os.replace(os.path.join(out_dir, "qstate.safetensors.tmp"), os.path.join(out_dir, "qstate.safetensors"))
     with open(os.path.join(out_dir, "meta.json"), "w") as f:
-        json.dump(dict(meta, bits=bits, group_size=gs, n_linear=len(result)), f, indent=2)
+        json.dump(dict(meta, bits=bits, group_size=gs, n_linear=len(result),
+                       override={n: list(v) for n, v in (override or {}).items()}), f, indent=2)
 
 
 def load_qstate(qdir):
@@ -201,6 +207,9 @@ def load_qstate(qdir):
     for k, v in flat.items():
         n, f_ = k.rsplit(".", 1)
         out.setdefault(n, {})[f_] = v
+    ov = meta.get("override") or {}
     for n in out:
-        out[n]["q"] = unpack(out[n]["q"], meta["bits"])
+        b, g = ov.get(n, (meta["bits"], meta["group_size"]))
+        out[n]["q"] = unpack(out[n]["q"], b)
+        out[n]["bits"], out[n]["gs"] = b, g
     return out, meta

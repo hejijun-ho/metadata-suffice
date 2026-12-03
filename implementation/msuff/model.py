@@ -24,12 +24,13 @@ def load_hf(model_key, device="cpu"):
 
 
 def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora_alpha=128, lora_dropout=0.05,
-          device="cuda"):
-    """method: none | mu | peqa | mu_peqa | lora.  bits: 2/3/4/8 (GPTQ checkpoint) or 16 (dense bf16)."""
+          device="cuda", qdir=None):
+    """method: none | mu | peqa | mu_peqa | lora.  bits: 2/3/4/8 (GPTQ checkpoint) or 16 (dense bf16).
+    qdir: explicit checkpoint dir (E3m mixed precision; per-linear bits / group size come from its meta)."""
     model = load_hf(model_key, "cpu")
     qs = None
     if bits < 16:
-        qd = common.quant_dir(model_key, bits, gs)
+        qd = qdir or common.quant_dir(model_key, bits, gs)
         if not os.path.exists(os.path.join(qd, "qstate.safetensors")):
             raise FileNotFoundError(f"missing quantized checkpoint {qd} (run scripts/quantize.py)")
         qs, meta = load_qstate(qd)
@@ -49,10 +50,11 @@ def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora
                     m = QLinear(lin.out_features, lin.in_features, gs, dense=lin.weight.data, **kw)
                 else:
                     d = qs[name]
-                    m = QLinear(lin.out_features, lin.in_features, gs, q=d["q"], scale=d["scale"],
+                    m = QLinear(lin.out_features, lin.in_features, d["gs"], q=d["q"], scale=d["scale"],
                                 zero=d["zero"], ref4=d["ref4"], **kw)
+                    m.bits, m.upgraded = d["bits"], (d["bits"], d["gs"]) != (bits, gs)
                 m.name = name
-                m.maxq = (1 << bits) - 1 if qs is not None else None
+                m.maxq = (1 << m.bits) - 1 if qs is not None else None
                 setattr(sub, cn, m)
                 n += 1
     assert n == 7 * len(model.model.layers), n
@@ -87,7 +89,7 @@ def load_trainable_state(model, state):
                 p.copy_(state[f"{m.name}.{k}"].to(p.device, p.dtype))
 
 
-def patch_stats(model, method, code_flips=0):
+def patch_stats(model, method, code_flips=0, upgrade_bytes=0):
     """Bytes of a deployable task patch relative to the shared base (fp16 metadata, fp16 LoRA,
     code flips as a sparse diff: 4 bytes per flip = 31-bit flat index + sign)."""
     qls = qlinears(model)
@@ -95,6 +97,6 @@ def patch_stats(model, method, code_flips=0):
         sum(m.gamma.numel() if m.gamma is not None else 0 for m in qls)
     n_lora = sum(m.lora_A.numel() + m.lora_B.numel() for m in qls if m.lora_r > 0)
     n_w = sum(m.out_features * m.in_features for m in qls)
-    return dict(meta_params=n_meta, lora_params=n_lora, code_flips=code_flips,
-                patch_bytes=2 * (n_meta + n_lora) + 4 * code_flips,
+    return dict(meta_params=n_meta, lora_params=n_lora, code_flips=code_flips, upgrade_bytes=upgrade_bytes,
+                patch_bytes=2 * (n_meta + n_lora) + 4 * code_flips + upgrade_bytes,
                 linear_weights=n_w, native=(method != "lora"))

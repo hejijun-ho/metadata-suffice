@@ -52,6 +52,12 @@ ap.add_argument("--flip_batches", type=int, default=16)
 ap.add_argument("--flip_curv", default="diag", choices=["diag", "kfac"])
 ap.add_argument("--flip_check", type=int, default=8, help="held-out train batches for the per-round backtracking test")
 ap.add_argument("--flip_layers", default=None, help="E2 layers.json for probe_* (path, or relative to MSUFF_ROOT)")
+# E3m: native mixed precision (msuff/mixprec.py). Re-quantize a budget of linears at --mix_to, train mu everywhere.
+ap.add_argument("--mix_frac", type=float, default=0.0, help="fraction of linear weights re-quantized at --mix_to")
+ap.add_argument("--mix_alloc", default="probe_err", help="probe_err | probe_meta | random")
+ap.add_argument("--mix_to", default="3,64", help="bits,group size of the upgraded linears")
+ap.add_argument("--mix_layers", default=None, help="E2 layers.json for probe_* (path, or relative to MSUFF_ROOT)")
+ap.add_argument("--mix_seed", type=int, default=0, help="seed of the random allocation")
 A = ap.parse_args()
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -59,6 +65,7 @@ import torch  # noqa: E402
 
 from msuff import data as D  # noqa: E402
 from msuff import evaluate as E  # noqa: E402
+from msuff import mixprec as MP  # noqa: E402
 from msuff import model as M  # noqa: E402
 
 OUT = os.path.abspath(A.out)
@@ -92,6 +99,34 @@ def resolve_lr():
     return float(ch[A.lr_key or A.method]["lr"])
 
 
+def mixed_checkpoint(cfg):
+    """Plan the upgraded linears, GPTQ the mixed model once (cached under quant/<model>/), return its dir."""
+    b, g = (int(x) for x in A.mix_to.split(","))
+    lays = MP.load_layers(A.mix_layers) if A.mix_alloc.startswith("probe") else None
+    names, used = MP.plan(MP.linear_sizes(A.model), A.mix_frac, A.mix_alloc, lays, A.mix_seed)
+    qd = os.path.join(common.QUANT, A.model, f"w{A.bits}g{A.gs}_{MP.tag(names, b, g)}")
+    cfg.update(mix_names=names, mix_used=used, mix_qdir=os.path.basename(qd))
+    dump_json(cfg, os.path.join(OUT, "config.json"))
+    log(f"[mix] {A.mix_alloc} {A.mix_frac:g}: {len(names)} linears ({used:.4f} of weights) -> w{b}g{g}, {qd}")
+    if not os.path.exists(os.path.join(qd, "qstate.safetensors")):
+        from msuff import gptq
+        t0 = time.time()
+        torch.manual_seed(0)
+        tk = M.load_tokenizer(A.model)
+        hf = M.load_hf(A.model, "cpu")
+        hf.config.use_cache = False
+        calib = gptq.c4_calibration(tk, 128, 2048, seed=0)
+        ov = {n: (b, g) for n in names}
+        res = gptq.quantize_model(hf, calib, A.bits, A.gs, override=ov)
+        gptq.save_qstate(res, A.bits, A.gs, qd, dict(model=A.model, hf=common.MODELS[A.model]["hf"], sym=False,
+                                                     calib="c4 en/c4-train.00001-of-01024", nsamples=128,
+                                                     seqlen=2048, time_s=time.time() - t0), override=ov)
+        del hf, res
+        torch.cuda.empty_cache()
+        log(f"[mix] quantized in {time.time() - t0:.0f}s")
+    return qd
+
+
 def main():
     t_start = time.time()
     torch.manual_seed(A.seed)
@@ -102,7 +137,11 @@ def main():
     log(f"[cfg] {cfg}")
 
     tok = M.load_tokenizer(A.model)
-    model = M.build(A.model, A.bits, A.gs, method=A.method, unit=A.unit, lora_r=A.lora_r, lora_alpha=A.lora_alpha)
+    qdir = None
+    if A.mix_frac > 0:
+        qdir = mixed_checkpoint(cfg)
+    model = M.build(A.model, A.bits, A.gs, method=A.method, unit=A.unit, lora_r=A.lora_r, lora_alpha=A.lora_alpha,
+                    qdir=qdir)
     model.generation_config.pad_token_id = tok.pad_token_id
     log(f"[model] built in {time.time() - t_start:.0f}s, mem {torch.cuda.memory_allocated() / 2**30:.1f} GB")
 
@@ -254,7 +293,8 @@ def main():
 
     summary = dict(steps=total, train_time_s=train_time, n_trainable=n_par, lr=lr, best_step=best["step"],
                    best_val_ce=best["val_ce"], last_val_ce=last_val, val_ce_0=v0,
-                   peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30, **M.patch_stats(model, A.method, n_flips))
+                   peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
+                   **M.patch_stats(model, A.method, n_flips, MP.upgrade_bytes(model)))
     evals = [c.strip() for c in A.eval.split(",") if c.strip()]
     if "last" in evals:
         r = E.generate_eval(model, tok, A.task, test_rows, A.eval_bs, os.path.join(OUT, "preds_last.jsonl"), log)

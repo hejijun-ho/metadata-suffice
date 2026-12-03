@@ -4,6 +4,17 @@ Newest first. Results tables live in `results/E0_E1_report.md` (write-up) and `r
 Per-run records (config, summary, eval, val-CE curve) are in `results/runs/<host>/<run id>/`.
 Job definitions are kept per host in `queues/<host>/*.jsonl`.
 
+## 2026-12-04: direction decided, E3m (native mixed precision) started
+
+- **Decision (with the user): keep the native-format constraint.** The patch must deploy as plain GPTQ with no adapter branch, so LoRA stays a reference, not a remedy. The open question becomes: where μ fails, where should extra *bits* go so that μ suffices again?
+- **Why mixed precision.** The E2 damage map is very concentrated. At Qwen3-1.7B 2-bit g128, 5% of linear weights carry ~75% of the weighted error (10% carry ~87%), mostly late-layer `q_proj` / `k_proj` / `v_proj` (layers 24–26). ViGGO and GSM8K probes pick almost the same linears, and `probe_meta` picks the same set as `probe_err`.
+- **E3m** (`msuff/mixprec.py`, `scripts/make_jobs_e3m.py`):
+  - Re-quantize a budget of linears (2 / 5 / 10 / 25% of weights) at 3-bit g64 in one mixed GPTQ pass, then train μ on every linear.
+  - The patch counts the new codes, fp16 scale and zero of the upgraded linears, plus μ.
+  - Arms: `probe_err` against `random` (2 seeds at 5 / 10%). Controls: no training, and μ lr 3e-2.
+  - Queue `e3m_q3`, 24 jobs, lab5090-0, one worker.
+- **Smoke test** (probe 5%): 21 linears upgraded, GPTQ in 67 s. Untrained val CE 12.48 against 14.41 for pure 2-bit g128. Patch 54 MB (31 MB upgrade + 23 MB μ). Peak 6.5 GB.
+
 ## 2026-12-02: E3b and E4 complete
 
 - Queue `e4_q3` finished, 52/52 with no failures.
