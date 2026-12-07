@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When Does Metadata Suffice? 實驗筆記</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=block');
+@page { size: A4; margin: 16mm 16mm 18mm 16mm;
+  @bottom-left { content: "When Does Metadata Suffice? · Experiment Notes"; font-size: 8pt; color: #6b7280; }
+  @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; color: #6b7280; } }
+:root { --teal: #0f7c80; --teal-bg: #e8f4f4; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --warn-bg: #fdf3e7; --warn: #b45309; --good: #15803d; --bad: #b91c1c; }
+* { box-sizing: border-box; }
+body { font-family: 'Noto Sans TC', 'PingFang TC', sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.7; background: #fff; margin: 0 auto; max-width: 880px; padding: 0 16px; }
+.kicker { color: var(--teal); font-size: 8.5pt; letter-spacing: .18em; font-weight: 700; margin: 18px 0 6px; }
+h1 { font-size: 20pt; line-height: 1.3; margin: 0 0 6px; }
+.sub { color: #374151; font-size: 11pt; margin-bottom: 8px; }
+.meta { font-size: 8.5pt; color: var(--muted); margin-bottom: 14px; }
+.badge { display: inline-block; background: var(--teal-bg); color: var(--teal); font-weight: 700; padding: 2px 8px; border-radius: 3px; margin-right: 10px; }
+.core { background: var(--teal-bg); border-left: 4px solid var(--teal); padding: 10px 16px; margin: 10px 0 16px; break-inside: avoid; }
+.core b.q { color: var(--teal); font-size: 11.5pt; display: block; margin-bottom: 4px; line-height: 1.5; }
+.core p { margin: 0; font-size: 9.5pt; color: #374151; }
+.warn { background: var(--warn-bg); border-left: 4px solid #e0a020; padding: 8px 14px; font-size: 9pt; color: #7a4600; margin: 10px 0; break-inside: avoid; }
+h2 { font-size: 14pt; margin: 26px 0 8px; break-after: avoid; }
+h2 .no { color: var(--teal); margin-right: 10px; }
+h3 { font-size: 11pt; margin: 18px 0 6px; break-after: avoid; }
+h3 .tag { color: var(--teal); font-weight: 700; margin-right: 6px; }
+p { margin: 0 0 6px; }
+ul { margin: 4px 0 8px; padding-left: 20px; }
+li { margin: 2px 0; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 8.8pt; break-inside: avoid; }
+th { background: #f3f4f6; text-align: left; font-weight: 700; padding: 5px 7px; border-bottom: 1px solid #d1d5db; }
+td { padding: 4px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.hi td { background: var(--teal-bg); }
+.bad { color: var(--bad); font-weight: 700; }
+.good { color: var(--good); font-weight: 700; }
+.mut { color: var(--muted); }
+.verdict { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
+.v-yes { background: #dcfce7; color: var(--good); }
+.v-no { background: #fee2e2; color: var(--bad); }
+.v-part { background: #fef3c7; color: var(--warn); }
+.v-run { background: #e0e7ff; color: #3730a3; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
+.card { border: 1px solid var(--line); border-radius: 4px; padding: 8px 12px; break-inside: avoid; }
+.card b { color: var(--teal); }
+.small { font-size: 8.5pt; color: var(--muted); }
+code { font-size: 8.5pt; background: #f3f4f6; padding: 0 3px; border-radius: 2px; }
+@media (max-width: 640px) { .cards { grid-template-columns: 1fr; } table { font-size: 8pt; display: block; overflow-x: auto; } }
+</style>
+</head>
+<body>
+
+<div class="kicker">MAI FINAL PROJECT / EXPERIMENT NOTES</div>
+<h1>When Does Metadata Suffice?<br>實驗筆記：目前配置、已做實驗與待辦</h1>
+<div class="sub">E0–E4 與 E3m 的結果整理；以「patch 必須部署成原生 GPTQ」為前提</div>
+<div class="meta"><span class="badge">實驗筆記</span>2026.12.07　Qwen3-1.7B／Qwen2.5-1.5B（dev），Qwen2.5-3B／Qwen3-4B（held-out）　ViGGO、GSM8K</div>
+
+<div class="core">
+  <b class="q">一句話：metadata-only（μ）在 ≥3-bit 夠用；在 2-bit 不夠用，而且最有效的補救不是放在 task patch，而是把共用的 base 改成較小的 group size。</b>
+  <p>Prior retention 假設（H1）沒有成立：真正決定 μ 成敗的是 quantization damage（bit 數與 group size）。Probe 能在訓練前排序 damage，但在 held-out 上的二元判斷贏不過「bits = 2」這條規則。依 probe 分配 code flip（E3）或分配高精度 linear（E3m）都沒有比 random 好。</p>
+</div>
+
+<!-- ================================================================ -->
+<h2><span class="no">01</span>目前 SOTA 配置</h2>
+<p><b>限制（2026-12-04 決定）：</b>patch 部署後必須還是原生 GPTQ format：不能有 adapter，也不能有 16-bit branch。所以 LoRA 只當參考上限，不列為解法。</p>
+
+<h3><span class="tag">A</span>依 bit 數的建議配置</h3>
+<table>
+<tr><th>情境</th><th>建議配置</th><th class="n">Qwen3-1.7B ViGGO／GSM8K</th><th class="n">與 LoRA r64 差距</th><th>每個 weight 平均 bit 數</th></tr>
+<tr><td>≥3-bit、g ≤ 64<br><span class="small">（4B model 在任何 group size 都適用）</span></td><td>GPTQ w3g64 ＋ μ-only<br>lr 1e-2</td><td class="n">93.9 ／ 51.9</td><td class="n good">−0.6 ／ −1.7</td><td>3.5</td></tr>
+<tr class="hi"><td>2-bit，base 可以重新 quantize</td><td><b>GPTQ w2g32 ＋ μ-only</b><br>lr 3e-2</td><td class="n">90.0 ／ 29.2</td><td class="n">−3.2 ／ −3.1</td><td>3.0</td></tr>
+<tr><td>2-bit，bit 數要壓在 2.5 左右</td><td>GPTQ w2g64 ＋ μ-only<br>lr 1e-1（Qwen2.5 用 3e-2）</td><td class="n">85.1 ／ 20.7</td><td class="n">−3.3 ／ −5.0</td><td>2.5</td></tr>
+<tr><td>2-bit g128 base 不能動，只能加 task patch</td><td>25% 的 linear 改成 w3g64（random 挑），再訓練 μ<br>patch 183 MB</td><td class="n">86.2 ／ 20.6<br><span class="small">（1 seed）</span></td><td class="n">+0.5 ／ −0.1</td><td>2.56</td></tr>
+</table>
+<p class="small">Qwen2.5-1.5B 在 w2g32 是 90.0／24.0，差距只有 −1.2／−1.1，已經算「μ 夠用」（門檻 2 pts）。</p>
+
+<h3><span class="tag">B</span>共通訓練協定（所有數字都照這個跑）</h3>
+<div class="cards">
+  <div class="card"><b>Quantization</b><br>GPTQ asymmetric，C4 calibration（128 × 2048 tokens，seed 0）。Group size 32／64／128／256。</div>
+  <div class="card"><b>μ（metadata plane）</b><br>每個 (row, group) 一個 zero-point offset，單位是 bit-independent 的 ref4。Integer code 凍結。Patch = fp16，每個 group 2 bytes。</div>
+  <div class="card"><b>訓練</b><br>1 epoch、batch 8、cosine lr、依 val CE 選最佳 checkpoint。3 seeds（held-out model 2 seeds）。</div>
+  <div class="card"><b>μ lr 要依 bit 數調</b><br>3／4-bit：1e-2。2-bit：3e-2～1e-1，每個 cell 從 {1e-2, 3e-2, 1e-1} 用 val CE 挑。3e-1 一律發散。用錯 lr 會把 2-bit 的差距高估 2–6 倍。</div>
+</div>
+
+<h3><span class="tag">C</span>參考值（不符合原生 format 限制）</h3>
+<table>
+<tr><th>方法</th><th class="n">Patch</th><th class="n">2-bit g128 ViGGO</th><th class="n">3-bit g64 ViGGO</th><th>說明</th></tr>
+<tr><td>LoRA r1</td><td class="n">2.2 MB</td><td class="n">82.4</td><td class="n">94.3</td><td>每個 byte 最划算，但要額外的 runtime branch</td></tr>
+<tr><td>LoRA r64</td><td class="n">139.5 MB</td><td class="n">85.7</td><td class="n">94.6</td><td>全文的「上限」參考</td></tr>
+<tr><td>μ ＋ γ（PEQA scale）</td><td class="n">44 MB</td><td class="n">78.5</td><td class="n">94.6</td><td>原生 format；目前在 g128 上最好的純 metadata 方法</td></tr>
+</table>
+
+<h3><span class="tag">D</span>訓練前的 go／no-go 判斷</h3>
+<ul>
+  <li><b>最簡單也最準：</b>bits = 2 就判定 μ 不夠。held-out 正確率 1.00。</li>
+  <li><b>Probe 版：</b>KL(bf16 ‖ quantized) ≥ 2.15，held-out 正確率同樣是 1.00；在 dev 的邊界 cell 比上面那條規則多對 3–10 pts。</li>
+  <li><b>預測差距大小：</b>用 quantized model 的 task CE（<code>ce_q</code>）。held-out ρ = +0.82，MAE 3.0 pts。</li>
+</ul>
+
+<!-- ================================================================ -->
+<h2><span class="no">02</span>嘗試過的實驗與數據</h2>
+
+<table>
+<tr><th>ID</th><th>問題</th><th>結論</th><th>結果</th></tr>
+<tr><td>E0</td><td>4-bit &lt; 3-bit 的 anomaly 能重現嗎</td><td>只在原始設定下弱重現，換單位並調 lr 之後就消失</td><td><span class="verdict v-no">不成立</span></td></tr>
+<tr><td>E1</td><td>prior retention（base vs instruct、8／16-bit）</td><td>base ≥ instruct，8／16-bit 從不失敗</td><td><span class="verdict v-no">H1 不成立</span></td></tr>
+<tr><td>E0b</td><td>改用 2-bit 與 g128，找 μ 失敗的邊界</td><td>2-bit 失敗，g128 比 g64 更差</td><td><span class="verdict v-yes">找到邊界</span></td></tr>
+<tr><td>E2</td><td>probe 能不能在訓練前預測差距</td><td>同一 model 內排序可以，跨 model 部分可以</td><td><span class="verdict v-part">部分成立</span></td></tr>
+<tr><td>E3／E3b</td><td>依 probe 分配 sparse code flip</td><td>flip 完全無效，分配方式也沒差</td><td><span class="verdict v-no">H3 不成立</span></td></tr>
+<tr><td>E4</td><td>accuracy vs patch bytes</td><td>LoRA r1 全面勝出</td><td><span class="verdict v-no">H4 不成立</span></td></tr>
+<tr><td>E3m</td><td>原生 mixed precision（依 probe 升級 linear）</td><td>25% 才補得回來，random ≥ probe</td><td><span class="verdict v-part">部分成立</span></td></tr>
+<tr><td>E3m2</td><td>E3m 的 seed 與 model 重複驗證</td><td>執行中</td><td><span class="verdict v-run">進行中</span></td></tr>
+</table>
+
+<h3><span class="tag">E0</span>3-bit vs 4-bit，instruct model，g64（acc %，3 seeds）</h3>
+<table>
+<tr><th>model</th><th>task</th><th>bits</th><th class="n">mugrid</th><th class="n">μ</th><th class="n">PEQA</th><th class="n">LoRA</th></tr>
+<tr><td rowspan="4">Qwen3-1.7B</td><td rowspan="2">ViGGO</td><td>3</td><td class="n">87.3±3.6</td><td class="n">93.9±0.6</td><td class="n">94.7±0.8</td><td class="n">94.6±0.2</td></tr>
+<tr><td>4</td><td class="n">85.4±0.9</td><td class="n">94.0±0.6</td><td class="n">94.6±1.1</td><td class="n">94.9±0.7</td></tr>
+<tr><td rowspan="2">GSM8K</td><td>3</td><td class="n">49.2±1.2</td><td class="n">51.9±1.0</td><td class="n">50.8±1.3</td><td class="n">53.6±0.9</td></tr>
+<tr><td>4</td><td class="n">61.1±0.8</td><td class="n">60.3±0.6</td><td class="n">55.3±1.4</td><td class="n">62.1±1.6</td></tr>
+<tr><td rowspan="4">Qwen2.5-1.5B</td><td rowspan="2">ViGGO</td><td>3</td><td class="n">84.1±2.8</td><td class="n">93.3±0.7</td><td class="n">93.3±0.9</td><td class="n">93.5±0.2</td></tr>
+<tr><td>4</td><td class="n">80.9±5.1</td><td class="n">93.2±0.5</td><td class="n">94.5±0.6</td><td class="n">94.1±0.8</td></tr>
+<tr><td rowspan="2">GSM8K</td><td>3</td><td class="n">40.4±2.0</td><td class="n">43.3±0.5</td><td class="n">39.8±1.1</td><td class="n">43.3±0.5</td></tr>
+<tr><td>4</td><td class="n">47.7±0.9</td><td class="n">49.1±0.4</td><td class="n">42.5±1.3</td><td class="n">49.1±0.8</td></tr>
+</table>
+<ul>
+  <li>原本報告的 50.4 vs 87 沒有重現。只有 mugrid（grid 單位、lr 1e-3，也就是 LoTA-QAF 的設定）在 ViGGO 上 4-bit 比 3-bit 低 2–3 pts，而且 seed 間變異很大。</li>
+  <li>換成 ref4 單位並調好 lr 之後：ViGGO 的 3／4-bit 一樣好；GSM8K 的 4-bit 比 3-bit 高 6–8 pts。μ 與 LoRA 的差距在全部 32 個 cell 都在 0 到 −2.5 之間。</li>
+</ul>
+
+<h3><span class="tag">E1</span>base vs instruct，3／4／8／16-bit（μ ／ LoRA，acc_extract %）</h3>
+<table>
+<tr><th>model</th><th>task</th><th class="n">3</th><th class="n">4</th><th class="n">8</th><th class="n">16</th></tr>
+<tr><td>Qwen3-1.7B（instruct）</td><td>GSM8K</td><td class="n">51.9 / 53.6</td><td class="n">60.3 / 62.1</td><td class="n">63.0 / 64.5</td><td class="n">63.1 / 64.6</td></tr>
+<tr><td>Qwen3-1.7B-Base</td><td>GSM8K</td><td class="n">55.3 / 55.3</td><td class="n">62.1 / 63.7</td><td class="n">64.6 / 65.8</td><td class="n">64.8 / 66.2</td></tr>
+<tr><td>Qwen2.5-1.5B（instruct）</td><td>GSM8K</td><td class="n">43.3 / 43.3</td><td class="n">49.1 / 49.1</td><td class="n">49.6 / 50.0</td><td class="n">49.6 / 50.1</td></tr>
+<tr><td>Qwen2.5-1.5B（base）</td><td>GSM8K</td><td class="n">48.4 / 49.1</td><td class="n">53.2 / 55.7</td><td class="n">55.8 / 58.1</td><td class="n">56.3 / 58.3</td></tr>
+<tr><td>Qwen3-1.7B（instruct）</td><td>ViGGO</td><td class="n">93.9 / 94.6</td><td class="n">94.0 / 94.9</td><td class="n">94.1 / 95.4</td><td class="n">93.6 / 95.4</td></tr>
+<tr><td>Qwen3-1.7B-Base</td><td>ViGGO</td><td class="n">93.6 / 94.7</td><td class="n">94.7 / 95.1</td><td class="n">94.8 / 95.8</td><td class="n">94.6 / 95.3</td></tr>
+</table>
+<ul>
+  <li>Base model 在 GSM8K 比 instruct 高 2–7 pts，在 ViGGO 差不到 1 pt。這和 prior retention 的預測相反。</li>
+  <li>Base model 唯一的問題是不會輸出 <code>&lt;|im_end|&gt;</code>：no_stop 達 97–100%。原因是 lm_head 與 embedding 都沒有被訓練。</li>
+</ul>
+
+<h3><span class="tag">E0b</span>2-bit 與 g128，調過 lr 的 μ vs LoRA（acc %，3 seeds）</h3>
+<table>
+<tr><th>model</th><th>setting</th><th class="n">LoRA r64</th><th class="n">μ（lr 1e-2）</th><th class="n">μ（調過 lr）</th><th class="n">gap</th></tr>
+<tr><td rowspan="4">Qwen3-1.7B</td><td>ViGGO w2g64</td><td class="n">88.4±1.1</td><td class="n mut">67.2</td><td class="n">85.1±1.3</td><td class="n">−3.3</td></tr>
+<tr><td>ViGGO w2g128</td><td class="n">85.7±1.3</td><td class="n mut">42.9</td><td class="n">72.9±1.8</td><td class="n bad">−12.8</td></tr>
+<tr><td>GSM8K w2g64</td><td class="n">25.8±1.3</td><td class="n mut">9.7</td><td class="n">20.7±0.8</td><td class="n">−5.0</td></tr>
+<tr><td>GSM8K w2g128</td><td class="n">20.7±0.6</td><td class="n mut">2.7</td><td class="n">10.6±0.5</td><td class="n bad">−10.1</td></tr>
+<tr><td rowspan="4">Qwen2.5-1.5B</td><td>ViGGO w2g64</td><td class="n">88.9±0.5</td><td class="n mut">50.7</td><td class="n">75.5±5.8</td><td class="n bad">−13.4</td></tr>
+<tr><td>ViGGO w2g128</td><td class="n">84.8±2.0</td><td class="n mut">29.2</td><td class="n">63.3±3.1</td><td class="n bad">−21.5</td></tr>
+<tr><td>GSM8K w2g64</td><td class="n">19.9±1.0</td><td class="n mut">9.2</td><td class="n">14.7±0.3</td><td class="n">−5.3</td></tr>
+<tr><td>GSM8K w2g128</td><td class="n">15.7±0.7</td><td class="n mut">4.5</td><td class="n">9.0±0.4</td><td class="n">−6.7</td></tr>
+</table>
+<ul>
+  <li>3／4-bit g128 的差距仍在 −0.5～−3.6，所以邊界落在 3-bit 與 2-bit 之間。</li>
+  <li>失敗都是內容錯誤（ViGGO 的 wrong_attr／wrong_fn，GSM8K 的 wrong_answer），不是格式錯誤，也沒有退回 prior。</li>
+  <li>未訓練時的 val CE 把兩個區間分得很清楚：ViGGO 在 ≥3-bit 約 5，2-bit 為 13–14。</li>
+</ul>
+
+<h3><span class="tag">E2</span>64 個 cell 的差距表（μ − LoRA，pts）與 probe 預測力</h3>
+<table>
+<tr><th>model</th><th>task</th><th class="n">w2g32</th><th class="n">w2g64</th><th class="n">w2g128</th><th class="n">w2g256</th><th class="n">w3g128</th><th class="n">w3g256</th><th class="n">w4g128</th></tr>
+<tr><td rowspan="2">Qwen3-1.7B</td><td>ViGGO</td><td class="n">−3.2</td><td class="n">−3.3</td><td class="n bad">−12.8</td><td class="n bad">−16.9</td><td class="n">−2.0</td><td class="n">−1.8</td><td class="n">−1.6</td></tr>
+<tr><td>GSM8K</td><td class="n">−3.1</td><td class="n">−5.0</td><td class="n bad">−10.1</td><td class="n bad">−9.7</td><td class="n">−3.6</td><td class="n">−3.5</td><td class="n">−1.2</td></tr>
+<tr><td rowspan="2">Qwen2.5-1.5B</td><td>ViGGO</td><td class="n good">−1.2</td><td class="n bad">−13.4</td><td class="n bad">−21.5</td><td class="n bad">−29.1</td><td class="n">−0.6</td><td class="n">−1.1</td><td class="n">−1.4</td></tr>
+<tr><td>GSM8K</td><td class="n good">−1.1</td><td class="n">−5.3</td><td class="n">−6.7</td><td class="n">−5.7</td><td class="n">−0.5</td><td class="n">−2.9</td><td class="n">−0.8</td></tr>
+<tr><td rowspan="2">Qwen2.5-3B（held-out）</td><td>ViGGO</td><td class="n mut">–</td><td class="n">−7.4</td><td class="n bad">−16.3</td><td class="n bad">−23.0</td><td class="n">−1.7</td><td class="n">0.0</td><td class="n">+0.1</td></tr>
+<tr><td>GSM8K</td><td class="n mut">–</td><td class="n">−2.0</td><td class="n">−6.7</td><td class="n">−9.9</td><td class="n">−0.5</td><td class="n">−1.2</td><td class="n">+0.8</td></tr>
+<tr><td rowspan="2">Qwen3-4B（held-out）</td><td>ViGGO</td><td class="n mut">–</td><td class="n">−2.7</td><td class="n">−3.8</td><td class="n">−5.6</td><td class="n">−0.4</td><td class="n">−0.6</td><td class="n">−0.4</td></tr>
+<tr><td>GSM8K</td><td class="n mut">–</td><td class="n">−2.2</td><td class="n bad">−10.0</td><td class="n bad">−10.7</td><td class="n">+1.1</td><td class="n">+1.3</td><td class="n">+1.9</td></tr>
+</table>
+<table>
+<tr><th>probe（只在 dev 上 fit）</th><th class="n">held-out ρ</th><th class="n">held-out MAE</th><th>二元判斷規則</th><th class="n">dev 正確率</th><th class="n">held-out 正確率</th></tr>
+<tr><td><code>ce_q</code>（quantized model 的 task CE）</td><td class="n">+0.82</td><td class="n">3.0</td><td><code>kl</code> ≥ 2.15</td><td class="n">0.88</td><td class="n">1.00</td></tr>
+<tr><td><code>dce</code>（相對 bf16 的 CE 增加量）</td><td class="n">+0.73</td><td class="n">3.6</td><td><code>lora_dmg</code> ≥ 0.034</td><td class="n">0.90</td><td class="n">0.92</td></tr>
+<tr><td><code>kl</code></td><td class="n">+0.70</td><td class="n">4.1</td><td><code>dmg</code> ≥ 0.114</td><td class="n">0.90</td><td class="n">0.88</td></tr>
+<tr><td><code>dmg</code>（weight damage）</td><td class="n">+0.62</td><td class="n">4.5</td><td>baseline：bits = 2</td><td class="n">0.85</td><td class="n">1.00</td></tr>
+</table>
+<ul>
+  <li>同一 model 內，各 probe 與差距的 Spearman ρ 都在 −0.7～−0.9。First-token prior probe 的正負號不一致（+0.5～−0.6）。</li>
+  <li>機制型 probe（<code>meta_minus_lora</code>，即 offset 修不好、但 LoRA 修得好的 damage）沒有比 total damage 好；held-out 上反而較差（0.75）。</li>
+  <li>μ lr 已經查過：15 個選到 1e-1 的 cell 全部再跑 3e-1，結果都發散，所以 2-bit 的差距不是 lr grid 造成的。</li>
+</ul>
+
+<h3><span class="tag">E3／E3b</span>sparse code flip（Qwen3-1.7B w2g128，seed 1，acc %）</h3>
+<table>
+<tr><th>budget（實際套用）</th><th class="n">uniform</th><th class="n">random</th><th class="n">grad</th><th class="n">probe_meta</th><th class="n">probe_err</th><th class="n">top</th></tr>
+<tr><td colspan="7" class="mut">ViGGO：μ-only 75.0 ／ 71.7；LoRA r64 84.3–87.0</td></tr>
+<tr><td>0.01%（0.010%）</td><td class="n">75.3</td><td class="n">76.9</td><td class="n">74.7</td><td class="n">73.9</td><td class="n">75.3</td><td class="n mut">–</td></tr>
+<tr><td>0.1%（0.025–0.083%）</td><td class="n">75.2</td><td class="n">72.9</td><td class="n">73.9</td><td class="n">73.3</td><td class="n">73.6</td><td class="n">72.0</td></tr>
+<tr><td>1%（0.052–0.063%）</td><td class="n">74.0</td><td class="n">75.9</td><td class="n">74.2</td><td class="n">74.6</td><td class="n">75.4</td><td class="n mut">–</td></tr>
+<tr><td>E3b：1%，分 60 輪（0.20–0.40%）</td><td class="n">72.1</td><td class="n mut">–</td><td class="n">72.3</td><td class="n">72.7</td><td class="n mut">–</td><td class="n mut">–</td></tr>
+<tr><td colspan="7" class="mut">GSM8K：μ-only 11.1 ／ 10.0；LoRA r64 20.0–21.3</td></tr>
+<tr><td>0.01%</td><td class="n">10.4</td><td class="n">10.5</td><td class="n">9.2</td><td class="n">10.2</td><td class="n">9.9</td><td class="n mut">–</td></tr>
+<tr><td>0.1%</td><td class="n">10.2</td><td class="n">10.5</td><td class="n">11.1</td><td class="n">10.8</td><td class="n">10.2</td><td class="n">9.8</td></tr>
+<tr><td>1%</td><td class="n">10.2</td><td class="n">9.7</td><td class="n">8.6</td><td class="n">10.9</td><td class="n">10.0</td><td class="n mut">–</td></tr>
+<tr><td>E3b：1%，分 60 輪</td><td class="n">9.9</td><td class="n mut">–</td><td class="n">9.5</td><td class="n">9.2</td><td class="n mut">–</td><td class="n mut">–</td></tr>
+</table>
+<ul>
+  <li>所有 arm 都落在 μ-only 的 seed 範圍內。各 arm 把 flip 放在完全不同的位置（MLP 或後段 q／k_proj），結果卻一樣，所以不是分配方式剛好相同造成的。</li>
+  <li>短期（80 step）看到的 val CE 改善只是加速收斂，訓練滿 1 epoch 後就消失。flip 更多（E3b）反而讓 GSM8K 的 val CE 從 0.598 升到 0.612–0.618。只做 code flip、不訓練 μ 的話，accuracy 是 0%。</li>
+  <li>依 gradient 挑 top-k 的 flip 彼此交互作用很強，一起套用時 held-out loss 從 5.1 升到 8.5，所以 flip 的位置一律改成 random。</li>
+</ul>
+
+<h3><span class="tag">E4</span>accuracy vs patch bytes（Qwen3-1.7B ViGGO，acc %，mean ± std）</h3>
+<table>
+<tr><th>方法</th><th class="n">2-bit g128：bytes</th><th class="n">2-bit g128：acc</th><th class="n">3-bit g64：bytes</th><th class="n">3-bit g64：acc</th></tr>
+<tr><td>μ</td><td class="n">22.0 MB</td><td class="n">73.3±2.4</td><td class="n">44.0 MB</td><td class="n">93.9±0.6</td></tr>
+<tr><td>PEQA（γ）</td><td class="n">22.0 MB</td><td class="n">76.4±0.6</td><td class="n">44.0 MB</td><td class="n">94.7±0.8</td></tr>
+<tr><td>μ ＋ γ</td><td class="n">44.0 MB</td><td class="n">78.5±0.7</td><td class="n">88.1 MB</td><td class="n">94.6（1 seed）</td></tr>
+<tr><td>μ ＋ flips 0.1%（E3）</td><td class="n">~24.5 MB</td><td class="n">73.5±1.0</td><td class="n mut">–</td><td class="n mut">–</td></tr>
+<tr><td>μ ＋ flips 1%（E3b）</td><td class="n">~34.3 MB</td><td class="n">72.4±0.3</td><td class="n mut">–</td><td class="n mut">–</td></tr>
+<tr class="hi"><td>LoRA r1</td><td class="n">2.2 MB</td><td class="n"><b>82.4±0.9</b></td><td class="n">2.2 MB</td><td class="n"><b>94.3±0.4</b></td></tr>
+<tr><td>LoRA r4</td><td class="n">8.7 MB</td><td class="n">82.7±0.6</td><td class="n">8.7 MB</td><td class="n">94.2±0.3</td></tr>
+<tr><td>LoRA r16</td><td class="n">34.9 MB</td><td class="n">84.4±2.1</td><td class="n">34.9 MB</td><td class="n">94.0±0.7</td></tr>
+<tr><td>LoRA r64</td><td class="n">139.5 MB</td><td class="n">85.7±1.3</td><td class="n">139.5 MB</td><td class="n">94.6±0.2</td></tr>
+</table>
+<ul>
+  <li>2-bit 時 LoRA r1 只用 μ 1/10 的 bytes，accuracy 卻高 9 pts。3-bit 時大家都在 0.8 pt 內，LoRA r1 仍是最小的 patch。</li>
+  <li>所以 metadata-only 唯一的優勢是部署：它是原生 format，沒有額外的 matmul，切換 task 只要覆寫幾個 tensor。這點要由 E6 來證明。</li>
+</ul>
+
+<h3><span class="tag">E3m</span>原生 mixed precision：部分 linear 升級成 w3g64，再訓練 μ（Qwen3-1.7B w2g128，seed 1）</h3>
+<table>
+<tr><th>budget（patch MB）</th><th class="n">ViGGO probe</th><th class="n">ViGGO random s0 ／ s1</th><th class="n">GSM8K probe</th><th class="n">GSM8K random s0 ／ s1</th></tr>
+<tr><td>0%（μ-only，22 MB）</td><td class="n" colspan="2">75.0 ／ 71.7</td><td class="n" colspan="2">11.1 ／ 10.0</td></tr>
+<tr><td>2%（36–40）</td><td class="n">75.8</td><td class="n">72.3</td><td class="n">12.5</td><td class="n">12.2</td></tr>
+<tr><td>5%（54–57）</td><td class="n">75.1</td><td class="n">77.0 ／ 79.6</td><td class="n">16.1</td><td class="n">10.4 ／ 15.8</td></tr>
+<tr><td>10%（87–91）</td><td class="n">74.3</td><td class="n">75.3 ／ 78.3</td><td class="n">15.7</td><td class="n">14.3 ／ 16.7</td></tr>
+<tr class="hi"><td>25%（183–186）</td><td class="n">79.6</td><td class="n"><b>86.2</b></td><td class="n">19.6</td><td class="n"><b>20.6</b></td></tr>
+<tr><td class="mut">參考：uniform w2g64，2.5 bits</td><td class="n" colspan="2">85.1</td><td class="n" colspan="2">20.7</td></tr>
+</table>
+<ul>
+  <li>Probe 把 bit 集中在後段的 q／k／v_proj（5% 的 weight 承擔約 75% 的 weighted error），但修好這些 linear 對 task 的幫助不比 random 大。Random 挑到的多半是 MLP。</li>
+  <li>對照組：μ lr 改成 3e-2 時兩個 task 都變差（69.0 ／ 12.7）；不訓練 μ 時 accuracy 為 0%。</li>
+  <li>結論：「多給 bit」有用，但不要集中在 probe 指的地方。Uniform w2g64 的 bit 數差不多（2.5 vs 2.56），結果和最好的 mixed run 一樣，而且不分 task，只要做一次。</li>
+</ul>
+
+<div class="warn">E3m 每個點只有 1 seed，ViGGO 的 seed std 約 2 pts，所以 3 pts 以下的差異都算雜訊。E3m2（下一節）就是在補這個缺口。</div>
+
+<!-- ================================================================ -->
+<h2><span class="no">03</span>未來還需要做的實驗</h2>
+
+<h3><span class="tag">A</span>已經做了，但 behavior 還不夠好</h3>
+<table>
+<tr><th>項目</th><th>目前狀況</th><th>下一步</th></tr>
+<tr><td>2-bit g128 上的 μ</td><td>和 LoRA 仍差 10–22 pts；μ＋γ 也只到 78.5</td><td>試「w2g32 base ＋ μ＋γ」，看能不能把 Qwen3 剩下的 −3 補到 2 pt 門檻內</td></tr>
+<tr><td>Qwen3-1.7B 的 w2g32</td><td>差距 −3.2／−3.1，還沒進 2 pt 門檻（Qwen2.5 已經進了）</td><td>試 g16，或 g32 再加 γ；同時算出每 bit 的 accuracy 曲線</td></tr>
+<tr><td>Probe 的二元判斷</td><td>在 held-out 上贏不過「bits = 2」；有優勢的邊界 cell 都只在 dev 裡</td><td>在 held-out model 上補邊界 cell：Qwen2.5-3B 和 Qwen3-4B 的 w2g32、w3g64／g128，以及更小的 model</td></tr>
+<tr><td>Probe 當作分配依據</td><td>E3（flip）和 E3m（bit）都是 random ≥ probe</td><td>改用 task 敏感度（Fisher 或 gradient × damage）分配，或直接只升級 MLP，看能不能贏 random</td></tr>
+<tr><td>E3m 的穩定性</td><td>1 seed、1 個 model</td><td>E3m2 正在補（見下一節）</td></tr>
+<tr><td>Base model 不停止生成</td><td>no_stop 97–100%，strict acc 為 0</td><td>只訓練 <code>&lt;|im_end|&gt;</code> 的 lm_head row（約 KB 級的原生 patch），或部署時加停止規則</td></tr>
+<tr><td>PEQA 在 GSM8K 的表現</td><td>比 μ 低 1–7 pts，lr 是在 ViGGO 上挑的</td><td>在 GSM8K 上重新挑 lr，或在報告中註明 PEQA 只在 ViGGO 上調過</td></tr>
+<tr><td>GSM8K 在 2-bit 的絕對分數</td><td>7–46%，差距被壓縮</td><td>多加一個 2-bit 下 accuracy 較高的 task（例如 SQL）</td></tr>
+<tr><td>統計</td><td>「差距在 2 pts 內」沒有附信賴區間；held-out 只有 2 seeds</td><td>做 bootstrap CI 或 TOST；held-out 的關鍵 cell 補到 3 seeds</td></tr>
+</table>
+
+<h3><span class="tag">B</span>還沒做的</h3>
+<table>
+<tr><th>ID</th><th>實驗</th><th>內容</th><th>狀態</th></tr>
+<tr><td>E3m2</td><td>Mixed precision 的重複驗證</td><td>預算固定 25% → w3g64。probe 跑 2 個訓練 seed，random 跑 3 個 mix seed。Model：Qwen3-1.7B、Qwen2.5-1.5B、Qwen2.5-3B。共 26 jobs，每個 model 都和 uniform w2g64 比較</td><td><span class="verdict v-run">進行中</span><br><span class="small">lab5090-0 上 16 個（目前連不上，進度未知）；nano5 上 10 個 3B job 等登入</span></td></tr>
+<tr><td>E6</td><td>Deployment 實測</td><td>同一個 base 存 3 個 patch：量 switching latency 與總 storage，並確認匯出後 logits 一致。Mixed precision（每個 linear 的 bit 數不同）要另外確認 GPTQ kernel（vLLM、ExLlama）能不能直接載入</td><td><span class="verdict v-no">未開始</span></td></tr>
+<tr><td>E5</td><td>泛化</td><td>Llama-3.2-3B（base＋instruct）、SQL task；w2g32 在 held-out model 上的表現；2-bit base model</td><td><span class="verdict v-no">未開始</span></td></tr>
+<tr><td>E3m-b</td><td>其他升級方式</td><td>只縮小 group size、不加 bit（per-linear w2g32）；升級到 4-bit g128；只升級 MLP 或只升級 attention 的消融</td><td><span class="verdict v-no">未開始</span></td></tr>
+<tr><td>E4-b</td><td>補齊 E4 曲線</td><td>GSM8K 與第二個 model；把 w2g32／w2g64 base 的「每 bit 成本」放到同一張圖；計畫列出的 LoTA 與 GradCodeS 類 baseline</td><td><span class="verdict v-no">未開始</span></td></tr>
+</table>
+
+<p class="small">資料來源：<code>implementation/results/</code> 下的 E0_E1_report、E2_report、E2_analysis／e2_cells.csv、E3_report、E4_report、E3m_report，以及 PROGRESS.md。原始 run 紀錄在 <code>results/runs/&lt;host&gt;/</code>。</p>
+
+</body>
+</html>
