@@ -3,3 +3,17 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 uv.lock
+.env
+.env.*
+*.log
+*.safetensors
+*.cfpatch
+*.pt
+*.pth
+/zeros.json
+/projected/
+/replayed/
+/checkpoints/
+/outputs/
+/dist/
+/build/
