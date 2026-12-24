@@ -34,4 +34,4 @@ The base model's GSM8K loose acc is 68.1 (4-bit). The ViGGO-trained re-quantized
    model per task.
 
 Caveats: one seed. The re-quantization uses generic C4 calibration; calibrating GPTQ on task data is a stronger, fairer
-fp16 → GPTQ baseline and has not been run yet.
+fp16 → GPTQ baseline: see `X19_report.md` (ViGGO, act-order + ViGGO calibration: 2-bit 14.6 vs μ 90.1; 3-bit 93.5 vs μ 93.9).

@@ -31,6 +31,8 @@ ap.add_argument("--eval_n", type=int, default=-1, help=">0: subsample the test s
 ap.add_argument("--eval_bs", type=int, default=32)
 ap.add_argument("--val_bs", type=int, default=4, help="batch size of the val-CE pass (memory only)")
 ap.add_argument("--keep_q", action="store_true")
+ap.add_argument("--grouping", default="g64", help="g64 (plain GPTQ) | g64h (act-order, static groups) | ... (msuff.groupings)")
+ap.add_argument("--calib", default="c4", help="c4 | <task> (train split) | mix:<task>")
 A = ap.parse_args()
 
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -44,6 +46,7 @@ from safetensors.torch import load_file  # noqa: E402
 from msuff import data as D  # noqa: E402
 from msuff import evaluate as E  # noqa: E402
 from msuff import gptq  # noqa: E402
+from msuff import groupings  # noqa: E402
 from msuff import model as M  # noqa: E402
 from msuff.gptq import LINEAR_NAMES  # noqa: E402
 
@@ -99,13 +102,14 @@ def main():
     # 2. GPTQ again, same calibration as the base checkpoints
     tok = M.load_tokenizer(mk)
     torch.manual_seed(0)
-    calib = gptq.c4_calibration(tok, A.nsamples, A.seqlen, seed=0)
+    calib = gptq.calibration(tok, A.calib, A.nsamples, A.seqlen, seed=0)
     t_q = time.time()
-    res = gptq.quantize_model(hf, calib, A.bits, A.gs)
+    res = gptq.quantize_model(hf, calib, A.bits, A.gs, grouping=groupings.make(A.grouping, A.gs))
     qd = os.path.join(OUT, "q")
     gptq.save_qstate(res, A.bits, A.gs, qd, dict(model=mk, hf=common.MODELS[mk]["hf"], sym=False, src=src,
-                                                 calib="c4 en/c4-train.00001-of-01024", nsamples=A.nsamples,
-                                                 seqlen=A.seqlen, time_s=time.time() - t_q))
+                                                 calib="c4 en/c4-train.00001-of-01024" if A.calib == "c4" else A.calib,
+                                                 nsamples=A.nsamples, seqlen=A.seqlen, grouping=A.grouping,
+                                                 time_s=time.time() - t_q))
     del hf, res, calib
     torch.cuda.empty_cache()
     q_time = time.time() - t_q
